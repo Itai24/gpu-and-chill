@@ -2,84 +2,156 @@
 
 > Not part of the submission (exclude from the zip). Open with a Markdown preview that renders Mermaid (VS Code: Markdown Preview Mermaid support, or GitHub).
 > **Keep this file up to date after every big architecture change** (see CLAUDE.md).
-> Last updated: 2026-11-17, state = skeleton only (nothing of the assignment implemented yet).
+> Last updated: 2026-11-17, state = skeleton only (nothing of the assignment implemented yet). Colors added: green = implemented, yellow = partly, orange = still to do.
 
-## 1. Status of the code today
+## Status and color legend (used in every diagram below)
 
-| File | State |
+| Color | Meaning |
 |---|---|
-| `src/Main.cpp` | supplied, never change: `Server server(argv[1]); server.serve();` |
-| `src/Server.cpp` | only `readConfig` (supplied). Constructor, `step()`, `serve()` **not written** |
-| `src/Model.cpp` | `generateTokenEmbedding`, `mixByte`, `mixString` supplied. The `Model` constructor and `tokenizer` are **not written yet**. Does not compile yet (needs `#include "GPU.h"`) |
-| `include/MemoryBlock.h`, `GPU.h`, `Request.h`, `SchedulingPolicy.h` | declarations only. No `.cpp` files yet, no destructors, no Rule of 5 |
-| `Makefile` | work in progress |
+| Green | Already implemented |
+| Yellow | Partly implemented. Today: `Server` has only the supplied `readConfig`; `Model` has only the supplied `generateTokenEmbedding`, `mixByte` and `mixString` (its constructor and `tokenizer` are still missing) |
+| Orange | Still to implement (the students' work) |
 
-## 2. Classes and ownership (as declared in the headers, plus what the PDF requires)
+Mermaid cannot color single lines of a class box, so each member in the class diagram ends with a dot instead: 🟢 = the code exists (a method has a body, a field is initialized and used), 🟠 = still to do. Every member from the headers is listed, plus the Rule of 5 members still to add (`dtor`, `copyCtor`, `copyAssign`, `moveCtor`, `moveAssign`; the names are placeholders, `~` would break Mermaid). Which classes really need them is for you to decide, so treat those lines as a starting list. The box color summarizes its members.
+
+When a class or node is finished and tested, change its color to green (`todo` or `partial` becomes `done` in the diagram) and update the "Last updated" line.
+
+## 1. Classes and ownership (as declared in the headers, plus what the PDF requires)
 
 ```mermaid
 classDiagram
-    class Server {
-        -vector~GPU~ gpus
-        -vector~Model*~ models
-        -vector~Request*~ nonSubmittedRequests
-        -vector~Request*~ waitingRequests
-        -vector~Request*~ activeRequests
-        -SchedulingPolicy* policy
-        -readConfig(path) Config
-        +step() bool
-        +serve()
+    class Server:::partial {
+        -vector~GPU~ gpus 🟠
+        -vector~Model*~ models 🟠
+        -vector~Request*~ nonSubmittedRequests 🟠
+        -vector~Request*~ waitingRequests 🟠
+        -vector~Request*~ activeRequests 🟠
+        -SchedulingPolicy* policy 🟠
+        -readConfig(path) Config 🟢
+        +Server(configPath) 🟠
+        +step() bool 🟠
+        +serve() 🟠
+        +dtor() 🟠
+        +copyCtor() 🟠
+        +copyAssign() 🟠
+        +moveCtor() 🟠
+        +moveAssign() 🟠
     }
-    class GPU {
-        -size_t blocksNum
-        -size_t blockSize
-        -vector~MemoryBlock*~ memory
-        +availableSlots()
-        +reserve() unreserve()
-        +allocateBlock(request) size_t
-        +acquire(slot) release(slot)
-        +findLongestCachedPrefix()
-        +copyMemoryFromOtherGPU()
-        +assignPrefixToBlock()
+    class GPU:::todo {
+        -size_t blocksNum 🟠
+        -size_t blockSize 🟠
+        -vector~MemoryBlock*~ memory 🟠
+        +GPU(blocksNum, blockSize) 🟠
+        +availableSlots() size_t 🟠
+        +getBlocksForMemory(memory) size_t 🟠
+        +reserve(n, request) 🟠
+        +unreserve(n, request) 🟠
+        +allocateBlock(request) size_t 🟠
+        +addMemoryBlock(GenerativeRequest, slot) 🟠
+        +addMemoryBlock(EmbeddingRequest, slot) 🟠
+        +assignPrefixToBlock(block, prefixTokens, modelId) 🟠
+        +findLongestCachedPrefix(...) PrefixMatch 🟠
+        +copyMemoryFromOtherGPU(other, blocks) 🟠
+        +acquire(slot) 🟠
+        +release(slot) 🟠
+        +readFromBlock(blockId, offset) int 🟠
+        +writeToBlock(blockId, offset, value) 🟠
+        +dtor() 🟠
+        +copyCtor() 🟠
+        +copyAssign() 🟠
+        +moveCtor() 🟠
+        +moveAssign() 🟠
     }
-    class MemoryBlock {
+    class MemoryBlock:::todo {
         <<abstract>>
-        #size_t size
-        #int refCount
-        #int* data
-        +onLastRelease() IdleAction
-        +clone() MemoryBlock*
+        #size_t size 🟠
+        #int refCount 🟠
+        #int* data 🟠
+        +MemoryBlock(size) 🟠
+        +writeToBlock(offset, value) 🟠
+        +readFromBlock(offset) int 🟠
+        +acquire() 🟠
+        +release() IdleAction 🟠
+        +onLastRelease() IdleAction 🟠
+        +clone() MemoryBlock* 🟠
+        +dtor() 🟠
+        +copyCtor() 🟠
+        +copyAssign() 🟠
+        +moveCtor() 🟠
+        +moveAssign() 🟠
     }
-    class KVBlock
-    class EmbeddingWorkspace
-    class Request {
+    class KVBlock:::todo {
+        +KVBlock(size) 🟠
+        +onLastRelease() IdleAction 🟠
+        +clone() MemoryBlock* 🟠
+    }
+    class EmbeddingWorkspace:::todo {
+        +EmbeddingWorkspace(size) 🟠
+        +onLastRelease() IdleAction 🟠
+        +clone() MemoryBlock* 🟠
+    }
+    class Request:::todo {
         <<abstract>>
-        #int id
-        #const Model& model
-        #int admissionCycle
-        #vector~string~ tokens
-        #vector~size_t~ memoryBlocks
-        #size_t reservedBlocks
-        +act(gpu)
-        +reserveMemory(gpu)
-        +allocateOneBlock(gpu, slot)
-        +clone(model) Request*
+        #int id 🟠
+        #const Model& model 🟠
+        #int admissionCycle 🟠
+        #vector~string~ tokens 🟠
+        #vector~size_t~ memoryBlocks 🟠
+        #size_t reservedBlocks 🟠
+        +Request(id, model, admissionCycle, prompt) 🟠
+        +dtor() virtual 🟠
+        +getNeededMemory(gpu) size_t 🟠
+        +getMaxNeededMemory() size_t 🟠
+        +getCacheableTokens() vector~string~ 🟠
+        +allocateOneBlock(gpu, slot) 🟠
+        +clone(model) Request* 🟠
+        +deallocateMemory(gpu) 🟠
+        +act(gpu) 🟠
+        +finished() bool 🟠
+        +reserveMemory(gpu) 🟠
+        +getOutput() string 🟠
+        +getNeedToUnreserve() size_t 🟠
+        +getId() int 🟠
+        +getModel() Model 🟠
+        +getAdmissionCycle() int 🟠
     }
-    class GenerativeRequest
-    class EmbeddingRequest
-    class Model {
-        -string modelId
-        -size_t embeddingSize
-        +tokenizer(text)
-        +generateTokenEmbedding()
+    class GenerativeRequest:::todo {
+        -string scriptedOutput 🟠
+        -size_t maxOutputTokens 🟠
+        +GenerativeRequest(id, model, cycle, prompt, scriptedOutput, maxOutputTokens) 🟠
+        +overrides of all the pure virtual functions 🟠
     }
-    class SchedulingPolicy {
+    class EmbeddingRequest:::todo {
+        +EmbeddingRequest(id, model, cycle, prompt) 🟠
+        +overrides of all the pure virtual functions 🟠
+    }
+    class Model:::partial {
+        -string modelId 🟠
+        -size_t embeddingSize 🟠
+        +Model(id, embeddingSize) 🟠
+        +tokenizer(text) vector~string~ 🟠
+        +generateTokenEmbedding(tokens, gpu, slot, offset) 🟢
+        -mixByte(state, byte) uint64 🟢
+        -mixString(state, text) uint64 🟢
+    }
+    class SchedulingPolicy:::todo {
         <<abstract>>
-        +choose(eligible, gpus) vector~int~
-        +clone() SchedulingPolicy*
+        +dtor() virtual default 🟢
+        +choose(eligible, gpus) vector~int~ 🟠
+        +clone() SchedulingPolicy* 🟠
     }
-    class ArrivalOrderPolicy
-    class ShortestJobPolicy
-    class LongestPrefixPolicy
+    class ArrivalOrderPolicy:::todo {
+        +choose(eligible, gpus) vector~int~ 🟠
+        +clone() SchedulingPolicy* 🟠
+    }
+    class ShortestJobPolicy:::todo {
+        +choose(eligible, gpus) vector~int~ 🟠
+        +clone() SchedulingPolicy* 🟠
+    }
+    class LongestPrefixPolicy:::todo {
+        +choose(eligible, gpus) vector~int~ 🟠
+        +clone() SchedulingPolicy* 🟠
+    }
 
     Server "1" *-- "*" GPU : owns by value
     Server "1" *-- "*" Model : owns (raw pointers)
@@ -96,13 +168,19 @@ classDiagram
     Request --> Model : non-owning reference
     Request ..> GPU : holds slot indices only
     GPU ..> Request : double dispatch via allocateOneBlock
+
+    classDef done fill:#c8e6c9,stroke:#2e7d32,color:#000
+    classDef partial fill:#fff3b0,stroke:#b28900,color:#000
+    classDef todo fill:#ffcc99,stroke:#e65100,color:#000
 ```
 
-## 3. One server cycle (`Server::step`, from PDF section 4.1)
+## 2. One server cycle (`Server::step`, from PDF section 4.1)
 
 ```mermaid
 flowchart TD
-    A([step called]) --> B{"Any request pending, waiting or active?"}
+    S0["readConfig parses the JSON file (supplied)"] --> S1["Server constructor builds GPUs, models, requests and policy"]
+    S1 --> A([step called])
+    A --> B{"Any request pending, waiting or active?"}
     B -- no --> Z([return false])
     B -- yes --> C["Move requests with admissionCycle == cycle from nonSubmitted to waiting"]
     C --> C2{"Can the request never fit?"}
@@ -126,9 +204,14 @@ flowchart TD
     N --> L
     L -- done --> O["cycle++"]
     O --> P([return true])
+
+    classDef done fill:#c8e6c9,stroke:#2e7d32,color:#000
+    classDef todo fill:#ffcc99,stroke:#e65100,color:#000
+    class S0 done
+    class S1,A,B,Z,C,C2,C3,D,E,F,G,H,I,J,K,L,M,N,O,P todo
 ```
 
-## 4. Block lifecycle (PDF sections 4.2 and 4.4.3)
+## 3. Block lifecycle (PDF sections 4.2 and 4.4.3)
 
 ```mermaid
 stateDiagram-v2
@@ -139,4 +222,7 @@ stateDiagram-v2
     Active --> Empty: last release, no key or EmbeddingWorkspace (deleted)
     Idle --> Active: acquire (cache hit)
     Idle --> Empty: evicted by allocateBlock or copy (counts as eviction)
+
+    classDef todo fill:#ffcc99,stroke:#e65100,color:#000
+    class Empty,Active,Idle todo
 ```
