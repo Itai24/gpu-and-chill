@@ -23,7 +23,7 @@
 
 ## Phase 0: Setup
 
-- [ ] Dev container opens on `spl-data-center/` (check inside it: `g++ --version`, `valgrind --version`, `make --version`).
+- [x] Dev container opens on `spl-data-center/`.
 - [x] Repo on GitHub (private), branch `dev`.
 - [ ] **Makefile is complete.** One rule per `.cpp`; each new `.cpp` also goes in the link rule. Exact flags `-Wall -Weffc++ -std=c++11 -c -Iinclude`, only `-g` may be added. `make clean` empties `bin/` but keeps it. Re-check at the end with `make clean && make`.
 - [ ] **Fix the skeleton headers** (these are compile errors or warnings today):
