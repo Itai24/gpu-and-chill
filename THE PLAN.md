@@ -1,0 +1,150 @@
+# Step-by-step plan
+
+> Not part of the submission (exclude from the zip). Tick the boxes as you go (`- [x]`).
+> Source of every rule below: the assignment PDF (section numbers in brackets). When this file and the PDF disagree, the PDF wins.
+> Work test-first: write or run the tests for a step, watch them fail, implement, watch them pass, then run valgrind.
+> Update `FLOWCHART.md` after every big architecture change (see CLAUDE.md).
+
+## How to work on each step
+
+1. Read the PDF section for it.
+2. Run the matching test (`make -C tests <name>`). It should fail first.
+3. Write the code. Compile with the exact flags: no warnings.
+4. Run the test under valgrind (inside the dev container). No leaks, no invalid reads or writes.
+5. Be able to explain, in your own words, every line and every "Keep in mind" question for the step.
+6. Tick the box, color it green in `FLOWCHART.md`, commit.
+
+### Two things that will bite you
+
+- **`-Weffc++` warnings count as failures.** It warns when a member is not set in the constructor's initializer list, and when a class with pointer members lacks a copy constructor or copy assignment operator. Initialize every member in the initializer list, and implement the Rule of 5 where you own memory.
+- **Phases 2 and 3 depend on each other.** `GPU::allocateBlock` calls `request.allocateOneBlock`, and the requests call `gpu.allocateBlock`, `acquire`, `writeToBlock`, and so on. A workable order: Phase 1, then 2.1 and 2.2 (`Request` base), then 3.1 to 3.4 (GPU), then 2.3 and 2.4 (the concrete requests), then 3.5 to 3.7. Test GPU functions that need a request with a tiny test request class inside the test file, until the real ones exist.
+
+---
+
+## Phase 0: Setup
+
+- [ ] Dev container opens on `spl-data-center/` (check inside it: `g++ --version`, `valgrind --version`, `make --version`).
+- [x] Repo on GitHub (private), branch `dev`.
+- [ ] **Makefile is complete.** One rule per `.cpp`; each new `.cpp` also goes in the link rule. Exact flags `-Wall -Weffc++ -std=c++11 -c -Iinclude`, only `-g` may be added. `make clean` empties `bin/` but keeps it. Re-check at the end with `make clean && make`.
+- [ ] **Fix the skeleton headers** (these are compile errors or warnings today):
+  - `SchedulingPolicy.h`: the guard is `#ifndef SCHEDULING_POLICY_H_` but `#define SCHEDULING_POLICY_H`. It needs `<vector>`, `Request.h` and `GPU.h`.
+  - `GPU.h`: it uses `Request`, `GenerativeRequest` and `EmbeddingRequest` without declaring them.
+  - `Model.cpp`: it needs `#include "GPU.h"` (it calls `gpu.writeToBlock`).
+  - `Request.h`: virtual functions without a virtual destructor (comes with Phase 2).
+- [ ] **`Model` constructor and `tokenizer`** [4.4.2]. Do not touch `generateTokenEmbedding`, `mixByte`, `mixString`.
+  - Constructor stores the id and the embedding size.
+  - `tokenizer` splits by spaces and removes every character that isn't a digit or an English letter.
+  - Think about: what is the token for a word made only of punctuation? Check what the PDF and the supplied code imply.
+- [ ] Read `src/Server.cpp` `readConfig` and `src/Main.cpp` once, so you know what arrives in `Config`.
+
+## Phase 1: Memory blocks [4.4.4]
+
+Files: `include/MemoryBlock.h`, `src/MemoryBlock.cpp`. Tests: `tests/test_memory_block.cpp` (written).
+
+- [ ] **1.1 `MemoryBlock` basics.** Constructor allocates `size` ints, all 0, `refCount` 0. `readFromBlock`, `writeToBlock`, `acquire`, `release` (returns the action from `onLastRelease()`).
+- [ ] **1.2 Rule of 5 for `MemoryBlock`.** It owns `int* data`.
+  - Virtual destructor, `delete[] data`.
+  - Copy constructor and copy assignment: own copy of the data, `refCount` 0. Assignment: self-assignment safe, no leak when the sizes differ.
+  - Move constructor and move assignment: steal the pointer, leave the source with `data == nullptr` so its destructor is safe.
+  - Questions you must answer: why virtual? why `delete[]`? what is a moved-from object allowed to do?
+- [ ] **1.3 `KVBlock` and `EmbeddingWorkspace`.** `onLastRelease()` returns `KeepCached` and `Destroy`. `clone()` returns a `new` copy of the same concrete type.
+- [ ] Add `bin/MemoryBlock.o` to the Makefile, run the tests, then valgrind.
+
+## Phase 2: Requests [4.4.5]
+
+Files: `include/Request.h`, `src/Request.cpp` (and optionally `GenerativeRequest.cpp`, `EmbeddingRequest.cpp`). Tests to write first: `tests/test_request.cpp`.
+
+Formulas (n = prompt tokens, m = `maxOutputTokens`, e = embedding size, B = block size, t = B/e tokens per block):
+
+| Value | Generative | Embedding |
+|---|---|---|
+| blocks held at the end | `ceil((n+m)/t)` | `ceil(2e/B)` |
+| `getMaxNeededMemory()` | `e*(n+m)` | `2e` |
+| `getNeededMemory(gpu)` | `e*(n-h+m)`, h = prompt tokens in the cached prefix on that GPU | `2e` |
+| `getCacheableTokens()` | the prompt tokens | nothing |
+
+- [ ] **2.1 `Request` base.** Constructor (tokenizes the prompt with the model), the getters, virtual destructor. `model` is a non-owning reference.
+  - Questions: does `Request` need the Rule of 5? what happens to a `const Model&` member in a copy? why is there no copy assignment?
+- [ ] **2.2 `deallocateMemory(gpu)`.** Un-reserve `getNeedToUnreserve()` blocks, then release every slot in `memoryBlocks`.
+- [ ] **2.3 `GenerativeRequest`.**
+  - `reserveMemory`: acquire the blocks of the cached prefix, reserve the blocks still needed.
+  - `act`: one unit of work. Prefill computes the KV vector of one prompt token, decode one output token. Uses `model.generateTokenEmbedding(tokens up to and including the current one, gpu, slot, offset)`.
+  - When a block becomes full, give it its prefix key with `gpu.assignPrefixToBlock`.
+  - A new block when needed: `gpu.allocateBlock(*this)`, which calls back `allocateOneBlock` (double dispatch).
+  - `finished`, `getOutput` (scripted tokens joined by single spaces, cut to `maxOutputTokens`), `getNeedToUnreserve`, `clone(model)`.
+- [ ] **2.4 `EmbeddingRequest`.** Same functions: running sum plus the current token's vector, mean with integer division, output `[v1, v2, ...]`. Its blocks are `EmbeddingWorkspace` and are never shared.
+- [ ] Decide and write down: how a request knows which token it is on, and where the running sum lives (your design).
+
+## Phase 3: GPU [4.4.3, 4.2]
+
+Files: `include/GPU.h`, `src/GPU.cpp`. Tests to write first: `tests/test_gpu.cpp` (needs the `Model`, `Request` and `MemoryBlock` objects, so build after Phases 1 and 2).
+
+- [ ] **3.1 Slots and counters.** Constructor (empty slots, no reservations), `availableSlots() = blocksNum - active blocks - reserved`, `getBlocksForMemory` (round up), `reserve`/`unreserve` (per request and in total), `readFromBlock`/`writeToBlock` (by slot).
+- [ ] **3.2 `allocateBlock(request)`.** Lowest empty slot; if none, evict the idle block with the lowest slot index (count an eviction). It must only work if the request still has a reservation; consume one reserved block. The new block has no key, starts at `refCount 0`, and the request acquires it. Dispatch through `request.allocateOneBlock(*this, slot)`, which calls `addMemoryBlock` (two overloads).
+- [ ] **3.3 `acquire` and `release`.** On the last release ask the block: `KeepCached` leaves an idle block, unless it has no prefix key, then it is deleted. `Destroy` deletes it and empties the slot.
+- [ ] **3.4 Prefix cache.** `assignPrefixToBlock(block, prefixTokens, modelId)`; if the same model and key already exist in another block, the block stays without a key. `findLongestCachedPrefix` returns the chain of slots for keys of the first `t, 2t, 3t, ...` prompt tokens, up to the first missing one, and the number of matched tokens.
+- [ ] **3.5 `copyMemoryFromOtherGPU(other, blocks)`.** Copy the cached blocks with their keys. Skip a block whose key this GPU already has. Place copies like new blocks (empty slot first, else evict the lowest idle block), but never evict a block of the chain being copied. Copies are idle; the request then acquires them as cache hits.
+- [ ] **3.6 Counters.** Cache hits (cached blocks acquired at admission, including copied ones) and evictions (idle blocks deleted to make room).
+- [ ] **3.7 Rule of 5 for `GPU`.** It owns `MemoryBlock*` in `memory`.
+  - Destructor deletes every block.
+  - Copy: clone every block with `clone()` (keeps the concrete type), copy the per-slot model id and key, reservations and counters, and **restore the reference counts** (a clone starts at 0).
+  - Move: steal the vector; the moved-from GPU must be safe to destroy.
+  - Questions: why `clone()` instead of `new KVBlock(*block)`? why do the reference counts need restoring?
+
+## Phase 4: Scheduling policies [4.4.6]
+
+Files: `include/SchedulingPolicy.h`, `src/SchedulingPolicy.cpp`. Tests to write first: `tests/test_policy.cpp` (the example on the printed pages 14 to 15 is a ready-made test).
+
+- [ ] **4.1 `ArrivalOrderPolicy`:** lower `admissionCycle` first.
+- [ ] **4.2 `ShortestJobPolicy`:** fewer `getBlocksForMemory(getMaxNeededMemory())` first.
+- [ ] **4.3 `LongestPrefixPolicy`:** larger cached prefix `h` on any GPU right now first; 0 for embedding requests.
+- [ ] All three: ties by the lower `id`; return indices into `eligible` as a permutation; do not change the requests or the GPUs; implement `clone()`.
+- [ ] Share the prefix-matching logic with admission instead of writing it twice.
+
+## Phase 5: Server [4.4.1, 4.1, 4.3]
+
+Files: `include/Server.h`, `src/Server.cpp` (`readConfig` is supplied). Tests to write first: `tests/test_server.cpp` and end-to-end runs of `bin/server` on configs in `configs/`.
+
+- [ ] **5.1 Constructor.** Build from `Config`: GPUs (`memoryBytes / blockSize` slots each), models, requests (create the right type per `RequestType`), the policy from its name (`arrivalOrder`, `shortestJob`, `longestPrefix`). Everything starts in `nonSubmittedRequests`.
+- [ ] **5.2 Destructor.** Delete the policy, the models and every request in the three vectors.
+- [ ] **5.3 `step()`.** Return `false` and do nothing if no request is pending, waiting or active. Otherwise one cycle, in this order:
+  1. Requests with `admissionCycle == cycle` arrive. One that can never fit (`getBlocksForMemory(getMaxNeededMemory())` above `blocksNum`, the same on every GPU) is rejected on arrival: print `rejected <id> cycle=<c>`, delete it, and it never enters `waitingRequests`. The others move to `waitingRequests`.
+  2. The policy orders the waiting requests.
+  3. For each, in that order: find the GPUs where `getBlocksForMemory(getNeededMemory(gpu))` plus the idle blocks of its cached prefix is at most `availableSlots()`. Choose the GPU with the most cached prefix blocks, then the fewest blocks needed, then the lowest index. If another GPU has a longer cached prefix of the same model, copy it first (longest wins, lowest index on ties). Then `reserveMemory`, move it to `activeRequests`. A request that does not fit stays waiting; keep examining the next ones.
+  4. Call `act()` once for every active request, in activation order (requests admitted in this cycle included). A finished one prints `finished <id> cycle=<c> gpu=<g>: <output>`, releases its memory, and leaves `activeRequests`. Memory released here is available for admission only in the **next** cycle.
+  5. Advance the cycle.
+- [ ] **5.4 `serve()`.** Loop on `step()`, then print `summary: cycles=<n> cache_hits=<h> evictions=<e>`.
+- [ ] **5.5 Rule of 5 for `Server`.**
+  - The skeleton has nowhere to store which GPU each active request runs on, so you need a new private field for it (for example in the server). Both `act()` and the `finished` line need it, and so does the copy.
+  - Copy: deep. Copy the GPUs with their blocks, the models, the cycle and the GPU index of each active request, clone the policy, clone every request with `clone(const Model&)` using the **copy's** model with the same id. The copy and the original must then run independently and print the same output, even when copied in the middle of a run.
+  - Move: steal everything; the moved-from server has no GPUs, models, requests or policy, cycle 0, is safe to destroy, and `serve()` on it prints only `summary: cycles=0 cache_hits=0 evictions=0`.
+  - Questions: who owns each object? what exactly is shared between a server and its copy?
+- [ ] Decide (read the PDF and the forum): how the `cycles` number in the summary is counted.
+
+## Phase 6: Verification and submission
+
+- [ ] Own configs in `configs/` that you can trace by hand: one per policy, rejection, eviction, a prefix copy between GPUs, embedding and generative together.
+- [ ] Tests that copy and move a `Server` in the middle of a run (call `step()` directly) and compare the output of the copy with the original.
+- [ ] `valgrind --leak-check=full --show-reachable=yes ./bin/server <config>` on every config: `All heap blocks were freed` and `ERROR SUMMARY: 0 errors`.
+- [ ] `make clean && make`: no warnings, no errors, in the dev container.
+- [ ] No debug prints (or only inside `#ifdef DEBUG`). Output has only the lines the PDF defines.
+- [ ] `src/Main.cpp`, `include/json.hpp` and the supplied functions are unchanged (`git diff` against the skeleton commit `eff8af7`).
+- [ ] Zip as `ID1_ID2.zip` with only `bin/` (empty), `include/` (`*.h` and `json.hpp`), `src/`, `Makefile`, optional `README.md`. **Leave out** `CLAUDE.md`, `FLOWCHART.md`, `PLAN.md`, `tests/`, `configs/`, `.git`, `.gitignore`, `.devcontainer`. Run `make clean` first.
+- [ ] Submit on Moodle before **26/11/2026** (only in pairs, no email).
+
+## Oral exam preparation [5.1]
+
+Both partners must be able to do all of this on their own:
+
+- [ ] Explain who owns each object and why (GPU owns blocks, server owns GPUs/models/requests/policy, requests hold slot indices, requests don't own models).
+- [ ] Trace the lifetime of a block and of a request, from creation to deletion.
+- [ ] Say which classes need the Rule of 5, show the implementations, and say what happens in a copy or a move of the server in the middle of a run.
+- [ ] Answer every "Keep in mind" box in the PDF (the printed page numbers 10, 11, 13 and 15) and general memory management questions from the course.
+- [ ] Find and fix a simple bug in your own code: practice by reading each file once without looking at the tests.
+
+## Open questions to settle
+
+- How is `cycles` counted in the summary line? (PDF 4.3)
+- What should the tokenizer do with an empty prompt or a token that becomes empty after removing characters?
+- Which classes really need the Rule of 5 (decide and be ready to defend it)?
+- What does `MemoryBlock::release()` return while the count is still above 0? (The PDF only defines it for the last release.)

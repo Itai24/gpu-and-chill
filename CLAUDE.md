@@ -27,7 +27,7 @@ The assignment PDF is at `../Assignment_1_SPL_2026_2027.pdf` (one folder above t
 - Output must match exactly the lines in the PDF (`rejected ...`, `finished ...`, `summary: ...`) and nothing else. Debug prints must be wrapped in `#ifdef DEBUG`.
 - Implementations in `*.cpp`, declarations in `*.h`.
 - `make clean` removes everything inside `bin/` but keeps the directory itself.
-- The submitted archive may contain **only**: `bin/` (empty), `include/` (`*.h` and `json.hpp`), `src/` (`*.cpp`), `Makefile`, optional `README.md`. **Exclude** `CLAUDE.md`, `FLOWCHART.md`, `configs/`, `tests/`, `.git`, `.gitignore`, `.devcontainer`, and run `make clean` before zipping.
+- The submitted archive may contain **only**: `bin/` (empty), `include/` (`*.h` and `json.hpp`), `src/` (`*.cpp`), `Makefile`, optional `README.md`. **Exclude** `CLAUDE.md`, `FLOWCHART.md`, `THE PLAN.md`, `configs/`, `tests/`, `.git`, `.gitignore`, `.devcontainer`, and run `make clean` before zipping.
 
 ## Keep the flow chart up to date
 
@@ -41,6 +41,7 @@ The assignment PDF is at `../Assignment_1_SPL_2026_2027.pdf` (one folder above t
 - `Makefile`: written by the students, **work in progress** (not finished). It will change as classes are added; each new `.cpp` file needs its own rule and a place in the link rule.
 - `configs/example1.json`: an example config for testing (not part of the submission).
 - `tests/`: TDD tests (not part of the submission). No test framework is allowed, so `mini_test.h` is a tiny assert-style runner, `tests/Makefile` is separate from the root one and links each test against the `.o` files the root Makefile builds in `bin/` (never `Main.o`). Written so far: `test_memory_block.cpp`. Run with `make -C tests memory_block` (or `valgrind_memory_block` in the container). Tests are written before the implementation, so they fail until the students write the code; never edit a test to make it pass without telling the user.
+- `THE PLAN.md`: the detailed step-by-step plan with checkboxes (not part of the submission). Tick a step only when the students say it is done; do not tick boxes or edit the plan on your own.
 - `FLOWCHART.md`: architecture and flow diagrams (Mermaid), kept current (not part of the submission).
 - `bin/`: build output (ignored by git, `.gitignore` has `bin/*`).
 
