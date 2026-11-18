@@ -31,17 +31,17 @@
 
 - [x] Dev container opens on `spl-data-center/`.
 - [x] Repo on GitHub (private), branch `dev`.
-- [ ] **Makefile: first version works.** One rule per `.cpp` that exists now; each rule's `.o` also goes in the link rule. Exact flags `-Wall -Weffc++ -std=c++11 -c -Iinclude`, only `-g` may be added. `make clean` empties `bin/` but keeps it. **The Makefile is never "finished" until the end:** it changes every time you add a source file (see "Keep the Makefile in step" above), and it is checked one last time in Phase 6.
-- [ ] **Fix the skeleton headers** (these are compile errors or warnings today):
+- [x] **Makefile: first version works.** One rule per `.cpp` that exists now; each rule's `.o` also goes in the link rule. Exact flags `-Wall -Weffc++ -std=c++11 -c -Iinclude`, only `-g` may be added. `make clean` empties `bin/` but keeps it. **The Makefile is never "finished" until the end:** it changes every time you add a source file (see "Keep the Makefile in step" above), and it is checked one last time in Phase 6.
+- [x] **Fix the skeleton headers** (these are compile errors or warnings today):
   - `SchedulingPolicy.h`: the guard is `#ifndef SCHEDULING_POLICY_H_` but `#define SCHEDULING_POLICY_H`. It needs `<vector>`, `Request.h` and `GPU.h`.
   - `GPU.h`: it uses `Request`, `GenerativeRequest` and `EmbeddingRequest` without declaring them.
   - `Model.cpp`: it needs `#include "GPU.h"` (it calls `gpu.writeToBlock`).
-  - `Request.h`: virtual functions without a virtual destructor (comes with Phase 2).
-- [ ] **`Model` constructor and `tokenizer`** [4.4.2]. Do not touch `generateTokenEmbedding`, `mixByte`, `mixString`.
+  - `Request.h`: virtual functions without a virtual destructor (moved to step 2.1; the `-Wnon-virtual-dtor` warnings stay until then).
+- [x] **`Model` constructor and `tokenizer`** [4.4.2]. Do not touch `generateTokenEmbedding`, `mixByte`, `mixString`.
   - Constructor stores the id and the embedding size.
   - `tokenizer` splits by spaces and removes every character that isn't a digit or an English letter.
   - Think about: what is the token for a word made only of punctuation? Check what the PDF and the supplied code imply.
-- [ ] Read `src/Server.cpp` `readConfig` and `src/Main.cpp` once, so you know what arrives in `Config`.
+- [x] Read `src/Server.cpp` `readConfig` and `src/Main.cpp` once, so you know what arrives in `Config`.
 
 ## Phase 1: Memory blocks [4.4.4]
 

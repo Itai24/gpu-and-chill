@@ -1,5 +1,36 @@
 #include <cstdint>
+#include <sstream>
 #include "Model.h"
+#include "GPU.h"
+
+
+Model::Model(const std::string& id, std::size_t embeddingSize) : modelId(id), embeddingSize(embeddingSize) {}
+
+std::vector<std::string> Model::tokenizer(std::string text) const{
+    std::vector<std::string> tokens;
+    std::istringstream words(text);   // splits on whitespace, so repeated spaces make no empty words
+    std::string word;
+    while (words >> word) {
+        std::string cleaned;
+        for (std::size_t i = 0; i < word.size(); ++i) {
+            char c = word[i];
+            bool isLetter = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z');
+            bool isDigit = (c >= '0' && c <= '9');
+            if (isLetter || isDigit) {
+                cleaned += c;
+            }
+        }
+        if (!cleaned.empty()) {   // a word made only of symbols (for example "--") disappears
+            tokens.push_back(cleaned);
+        }
+    }
+    return tokens;
+}
+
+
+
+
+/** part of the skeleton code do not touch anything below this line */
 
 std::uint64_t Model::mixByte(std::uint64_t state, unsigned char byte) const {
     state ^= byte;

@@ -2,14 +2,14 @@
 
 > Not part of the submission (exclude from the zip). Open with a Markdown preview that renders Mermaid (VS Code: Markdown Preview Mermaid support, or GitHub).
 > **Keep this file up to date after every big architecture change** (see CLAUDE.md).
-> Last updated: 2026-11-17, state = skeleton only (nothing of the assignment implemented yet). Colors added: green = implemented, yellow = partly, orange = still to do.
+> Last updated: 2026-11-18, state = Phase 0 done: `Model` is complete (constructor and `tokenizer`), the skeleton headers are fixed. Colors: green = implemented, yellow = partly, orange = still to do.
 
 ## Status and color legend (used in every diagram below)
 
 | Color | Meaning |
 |---|---|
-| Green | Already implemented |
-| Yellow | Partly implemented. Today: `Server` has only the supplied `readConfig`; `Model` has only the supplied `generateTokenEmbedding`, `mixByte` and `mixString` (its constructor and `tokenizer` are still missing) |
+| Green | Already implemented (today: `Model`) |
+| Yellow | Partly implemented. Today: `Server` has only the supplied `readConfig` |
 | Orange | Still to implement (the students' work) |
 
 Mermaid cannot color single lines of a class box, so each member in the class diagram ends with a dot instead: 🟢 = the code exists (a method has a body, a field is initialized and used), 🟠 = still to do. Every member from the headers is listed, plus the Rule of 5 members still to add (`dtor`, `copyCtor`, `copyAssign`, `moveCtor`, `moveAssign`; the names are placeholders, `~` would break Mermaid). Which classes really need them is for you to decide, so treat those lines as a starting list. The box color summarizes its members.
@@ -125,11 +125,11 @@ classDiagram
         +EmbeddingRequest(id, model, cycle, prompt) 🟠
         +overrides of all the pure virtual functions 🟠
     }
-    class Model:::partial {
-        -string modelId 🟠
-        -size_t embeddingSize 🟠
-        +Model(id, embeddingSize) 🟠
-        +tokenizer(text) vector~string~ 🟠
+    class Model:::done {
+        -string modelId 🟢
+        -size_t embeddingSize 🟢
+        +Model(id, embeddingSize) 🟢
+        +tokenizer(text) vector~string~ 🟢
         +generateTokenEmbedding(tokens, gpu, slot, offset) 🟢
         -mixByte(state, byte) uint64 🟢
         -mixString(state, text) uint64 🟢
