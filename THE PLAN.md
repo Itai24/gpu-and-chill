@@ -14,6 +14,12 @@
 5. Be able to explain, in your own words, every line and every "Keep in mind" question for the step.
 6. Tick the box, color it green in `FLOWCHART.md`, commit.
 
+### Keep the Makefile in step
+
+- **Every new `.cpp` in `src/` needs three changes:** a compile rule (`bin/X.o: src/X.cpp`), `bin/X.o` added to the link rule, and, if you wrote a test for it, a rule in `tests/Makefile` that links the objects the test needs. A forgotten file shows up as an "undefined reference" at link time.
+- **Do not add new folders.** The submission may contain only `bin/`, `include/` (`*.h` and `json.hpp`), `src/` (`*.cpp`), `Makefile` and an optional `README.md`. Sources go directly in `src/` and headers directly in `include/`. If you ever do add a folder, the Makefile rules and the include paths (`-Iinclude`) must be changed to match, and the zip must still follow that structure.
+- A new header only needs a Makefile change if you rely on make rebuilding when it changes; this Makefile does not track headers, so after editing a `.h` run `make clean && make`.
+
 ### Two things that will bite you
 
 - **`-Weffc++` warnings count as failures.** It warns when a member is not set in the constructor's initializer list, and when a class with pointer members lacks a copy constructor or copy assignment operator. Initialize every member in the initializer list, and implement the Rule of 5 where you own memory.
@@ -25,7 +31,7 @@
 
 - [x] Dev container opens on `spl-data-center/`.
 - [x] Repo on GitHub (private), branch `dev`.
-- [ ] **Makefile is complete.** One rule per `.cpp`; each new `.cpp` also goes in the link rule. Exact flags `-Wall -Weffc++ -std=c++11 -c -Iinclude`, only `-g` may be added. `make clean` empties `bin/` but keeps it. Re-check at the end with `make clean && make`.
+- [ ] **Makefile: first version works.** One rule per `.cpp` that exists now; each rule's `.o` also goes in the link rule. Exact flags `-Wall -Weffc++ -std=c++11 -c -Iinclude`, only `-g` may be added. `make clean` empties `bin/` but keeps it. **The Makefile is never "finished" until the end:** it changes every time you add a source file (see "Keep the Makefile in step" above), and it is checked one last time in Phase 6.
 - [ ] **Fix the skeleton headers** (these are compile errors or warnings today):
   - `SchedulingPolicy.h`: the guard is `#ifndef SCHEDULING_POLICY_H_` but `#define SCHEDULING_POLICY_H`. It needs `<vector>`, `Request.h` and `GPU.h`.
   - `GPU.h`: it uses `Request`, `GenerativeRequest` and `EmbeddingRequest` without declaring them.
@@ -48,7 +54,7 @@ Files: `include/MemoryBlock.h`, `src/MemoryBlock.cpp`. Tests: `tests/test_memory
   - Move constructor and move assignment: steal the pointer, leave the source with `data == nullptr` so its destructor is safe.
   - Questions you must answer: why virtual? why `delete[]`? what is a moved-from object allowed to do?
 - [ ] **1.3 `KVBlock` and `EmbeddingWorkspace`.** `onLastRelease()` returns `KeepCached` and `Destroy`. `clone()` returns a `new` copy of the same concrete type.
-- [ ] Add `bin/MemoryBlock.o` to the Makefile, run the tests, then valgrind.
+- [ ] **Makefile:** add the rule for `bin/MemoryBlock.o` and put it in the link rule. Run the tests, then valgrind.
 
 ## Phase 2: Requests [4.4.5]
 
@@ -74,6 +80,7 @@ Formulas (n = prompt tokens, m = `maxOutputTokens`, e = embedding size, B = bloc
   - `finished`, `getOutput` (scripted tokens joined by single spaces, cut to `maxOutputTokens`), `getNeedToUnreserve`, `clone(model)`.
 - [ ] **2.4 `EmbeddingRequest`.** Same functions: running sum plus the current token's vector, mean with integer division, output `[v1, v2, ...]`. Its blocks are `EmbeddingWorkspace` and are never shared.
 - [ ] Decide and write down: how a request knows which token it is on, and where the running sum lives (your design).
+- [ ] **Makefile:** a rule and a link entry for each new `.cpp` of this phase (`Request.cpp`, and `GenerativeRequest.cpp` / `EmbeddingRequest.cpp` if you split them), and a `tests/Makefile` rule for `test_request`.
 
 ## Phase 3: GPU [4.4.3, 4.2]
 
@@ -90,6 +97,7 @@ Files: `include/GPU.h`, `src/GPU.cpp`. Tests to write first: `tests/test_gpu.cpp
   - Copy: clone every block with `clone()` (keeps the concrete type), copy the per-slot model id and key, reservations and counters, and **restore the reference counts** (a clone starts at 0).
   - Move: steal the vector; the moved-from GPU must be safe to destroy.
   - Questions: why `clone()` instead of `new KVBlock(*block)`? why do the reference counts need restoring?
+- [ ] **Makefile:** a rule and a link entry for `GPU.cpp`, and a `tests/Makefile` rule for `test_gpu` (it links `GPU.o`, `MemoryBlock.o`, `Request.o` and `Model.o`).
 
 ## Phase 4: Scheduling policies [4.4.6]
 
@@ -100,6 +108,7 @@ Files: `include/SchedulingPolicy.h`, `src/SchedulingPolicy.cpp`. Tests to write 
 - [ ] **4.3 `LongestPrefixPolicy`:** larger cached prefix `h` on any GPU right now first; 0 for embedding requests.
 - [ ] All three: ties by the lower `id`; return indices into `eligible` as a permutation; do not change the requests or the GPUs; implement `clone()`.
 - [ ] Share the prefix-matching logic with admission instead of writing it twice.
+- [ ] **Makefile:** a rule and a link entry for `SchedulingPolicy.cpp`, and a `tests/Makefile` rule for `test_policy`.
 
 ## Phase 5: Server [4.4.1, 4.1, 4.3]
 
@@ -120,16 +129,18 @@ Files: `include/Server.h`, `src/Server.cpp` (`readConfig` is supplied). Tests to
   - Move: steal everything; the moved-from server has no GPUs, models, requests or policy, cycle 0, is safe to destroy, and `serve()` on it prints only `summary: cycles=0 cache_hits=0 evictions=0`.
   - Questions: who owns each object? what exactly is shared between a server and its copy?
 - [ ] Decide (read the PDF and the forum): how the `cycles` number in the summary is counted.
+- [ ] **Makefile:** `Server.cpp` and `Model.cpp` already have rules. Add `tests/Makefile` rules for `test_server` if you write it.
 
 ## Phase 6: Verification and submission
 
+- [ ] **Final Makefile check:** every `.cpp` in `src/` has a compile rule and is in the link rule, nothing else is compiled, the flags are exactly as required, and `make clean && make` works from scratch (including from a fresh clone, where `bin/` must exist).
 - [ ] Own configs in `configs/` that you can trace by hand: one per policy, rejection, eviction, a prefix copy between GPUs, embedding and generative together.
 - [ ] Tests that copy and move a `Server` in the middle of a run (call `step()` directly) and compare the output of the copy with the original.
 - [ ] `valgrind --leak-check=full --show-reachable=yes ./bin/server <config>` on every config: `All heap blocks were freed` and `ERROR SUMMARY: 0 errors`.
 - [ ] `make clean && make`: no warnings, no errors, in the dev container.
 - [ ] No debug prints (or only inside `#ifdef DEBUG`). Output has only the lines the PDF defines.
 - [ ] `src/Main.cpp`, `include/json.hpp` and the supplied functions are unchanged (`git diff` against the skeleton commit `eff8af7`).
-- [ ] Zip as `ID1_ID2.zip` with only `bin/` (empty), `include/` (`*.h` and `json.hpp`), `src/`, `Makefile`, optional `README.md`. **Leave out** `CLAUDE.md`, `FLOWCHART.md`, `PLAN.md`, `tests/`, `configs/`, `.git`, `.gitignore`, `.devcontainer`. Run `make clean` first.
+- [ ] Zip as `ID1_ID2.zip` with only `bin/` (empty), `include/` (`*.h` and `json.hpp`), `src/`, `Makefile`, optional `README.md`. **Leave out** `CLAUDE.md`, `FLOWCHART.md`, `THE PLAN.md`, `tests/`, `configs/`, `.git`, `.gitignore`, `.devcontainer`. Run `make clean` first.
 - [ ] Submit on Moodle before **26/11/2026** (only in pairs, no email).
 
 ## Oral exam preparation [5.1]
