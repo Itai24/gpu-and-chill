@@ -6,6 +6,14 @@
 
 Model::Model(const std::string& id, std::size_t embeddingSize) : modelId(id), embeddingSize(embeddingSize) {}
 
+const std::string& Model::getId() const {
+    return modelId;
+}
+
+std::size_t Model::getEmbeddingSize() const {
+    return embeddingSize;
+}
+
 std::vector<std::string> Model::tokenizer(std::string text) const{
     std::vector<std::string> tokens;
     std::istringstream words(text);   // splits on whitespace, so repeated spaces make no empty words

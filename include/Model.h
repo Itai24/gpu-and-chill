@@ -13,6 +13,8 @@ class Model {
 public:
     std::vector<std::string> tokenizer(std::string text) const;
     Model(const std::string& id, std::size_t embeddingSize);
+    const std::string& getId() const;
+    std::size_t getEmbeddingSize() const;
     void generateTokenEmbedding(const std::vector<std::string>&, GPU&, size_t, size_t) const;
 private:
     std::string modelId;
