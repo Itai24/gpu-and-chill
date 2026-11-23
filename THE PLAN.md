@@ -69,24 +69,28 @@ Formulas (n = prompt tokens, m = `maxOutputTokens`, e = embedding size, B = bloc
 | `getNeededMemory(gpu)` | `e*(n-h+m)`, h = prompt tokens in the cached prefix on that GPU | `2e` |
 | `getCacheableTokens()` | the prompt tokens | nothing |
 
-- [ ] **2.1 `Request` base.** Constructor (tokenizes the prompt with the model), the getters, virtual destructor. `model` is a non-owning reference.
+- [x] **2.1 `Request` base.** Constructor (tokenizes the prompt with the model), the getters, virtual destructor. `model` is a non-owning reference. (Done on branch `phase2-request`. No test yet: `Request` is abstract, so `test_request.cpp` comes with the concrete classes.)
   - Questions: does `Request` need the Rule of 5? what happens to a `const Model&` member in a copy? why is there no copy assignment?
-- [ ] **2.2 `deallocateMemory(gpu)`.** Un-reserve `getNeedToUnreserve()` blocks, then release every slot in `memoryBlocks`.
-- [ ] **2.3 `GenerativeRequest`.**
+- [x] **2.2 `deallocateMemory(gpu)`.** Un-reserve `getNeedToUnreserve()` blocks (only when above 0), then release every slot in `memoryBlocks`, and clear the request's own state. It compiles, but cannot be run until the GPU exists (Phase 3).
+- [x] **2.3 `GenerativeRequest`.** (Done. Checked against a fake GPU; the real GPU comes in Phase 3.)
   - `reserveMemory`: acquire the blocks of the cached prefix, reserve the blocks still needed.
   - `act`: one unit of work. Prefill computes the KV vector of one prompt token, decode one output token. Uses `model.generateTokenEmbedding(tokens up to and including the current one, gpu, slot, offset)`.
   - When a block becomes full, give it its prefix key with `gpu.assignPrefixToBlock`.
   - A new block when needed: `gpu.allocateBlock(*this)`, which calls back `allocateOneBlock` (double dispatch).
   - `finished`, `getOutput` (scripted tokens joined by single spaces, cut to `maxOutputTokens`), `getNeedToUnreserve`, `clone(model)`.
-- [ ] **2.4 `EmbeddingRequest`.** Same functions: running sum plus the current token's vector, mean with integer division, output `[v1, v2, ...]`. Its blocks are `EmbeddingWorkspace` and are never shared.
-- [ ] Decide and write down: how a request knows which token it is on, and where the running sum lives (your design).
-- [ ] **Makefile:** a rule and a link entry for each new `.cpp` of this phase (`Request.cpp`, and `GenerativeRequest.cpp` / `EmbeddingRequest.cpp` if you split them), and a `tests/Makefile` rule for `test_request`.
+- [x] **2.4 `EmbeddingRequest`.** Same functions: running sum plus the current token's vector, mean with integer division, output `[v1, v2, ...]`. Its blocks are `EmbeddingWorkspace` and are never shared. (Done. Checked against a fake GPU with real memory, for `t = 1`, 2 and 4, with negative sums and a copy in the middle of a run.)
+- [x] Design decisions. **Decided:** `_currentReservedBlocks` means "reserved and not used yet", is set in `reserveMemory` and goes down in `act()` (`allocateOneBlock` is `const`). A generative request keeps `_prefix` (the tokens processed so far, its size is the position) and `_scriptedTokens` (the scripted output tokenized with `model.tokenizer` and cut to `maxOutputTokens`). An embedding request keeps its running sum **inside the workspace blocks** (the sum at flat positions `0 .. e-1`, the current token's vector at `e .. 2e-1`), plus `_processed` and `_result` (the mean, saved on the last `act()`); an empty prompt prints `embeddingSize` zeros. Data members of the request classes start with an underscore, and `clone` uses a private constructor that copies everything except the model.
+- [x] **`Model` getters** `getId()` and `getEmbeddingSize()` (needed from 2.3 on; the only change to `Model`).
+- [ ] **Makefile:** the root Makefile has rules and link entries for `Request.cpp`, `GenerativeRequest.cpp` and `EmbeddingRequest.cpp` (done). Still open: a `tests/Makefile` rule for `test_request`.
+- [ ] **`tests/test_request.cpp`.** It needs a working `GPU`, so write it after Phase 3 (with a fake GPU as a stand-in if you want it earlier).
 
 ## Phase 3: GPU [4.4.3, 4.2]
 
 Files: `include/GPU.h`, `src/GPU.cpp`. Tests to write first: `tests/test_gpu.cpp` (needs the `Model`, `Request` and `MemoryBlock` objects, so build after Phases 1 and 2).
 
 - [ ] **3.1 Slots and counters.** Constructor (empty slots, no reservations), `availableSlots() = blocksNum - active blocks - reserved`, `getBlocksForMemory` (round up), `reserve`/`unreserve` (per request and in total), `readFromBlock`/`writeToBlock` (by slot).
+- [ ] `getBlockSize()`: declared in `GPU.h`, returns `blockSize`. The requests call it to compute the tokens per block.
+- [ ] Decide where `cache_hits` is counted. The requests call `gpu.acquire(slot)` for the cached blocks at admission, but `acquire` alone cannot tell a cache hit from any other acquire.
 - [ ] **3.2 `allocateBlock(request)`.** Lowest empty slot; if none, evict the idle block with the lowest slot index (count an eviction). It must only work if the request still has a reservation; consume one reserved block. The new block has no key, starts at `refCount 0`, and the request acquires it. Dispatch through `request.allocateOneBlock(*this, slot)`, which calls `addMemoryBlock` (two overloads).
 - [ ] **3.3 `acquire` and `release`.** On the last release ask the block: `KeepCached` leaves an idle block, unless it has no prefix key, then it is deleted. `Destroy` deletes it and empties the slot.
 - [ ] **3.4 Prefix cache.** `assignPrefixToBlock(block, prefixTokens, modelId)`; if the same model and key already exist in another block, the block stays without a key. `findLongestCachedPrefix` returns the chain of slots for keys of the first `t, 2t, 3t, ...` prompt tokens, up to the first missing one, and the number of matched tokens.

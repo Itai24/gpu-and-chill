@@ -2,13 +2,13 @@
 
 > Not part of the submission (exclude from the zip). Open with a Markdown preview that renders Mermaid (VS Code: Markdown Preview Mermaid support, or GitHub).
 > **Keep this file up to date after every big architecture change** (see CLAUDE.md).
-> Last updated: 2026-11-18, state = Phase 0 done: `Model` is complete (constructor and `tokenizer`), the skeleton headers are fixed. Colors: green = implemented, yellow = partly, orange = still to do.
+> Last updated: 2026-11-24, state = Phases 0 and 2 done: `Model` and the three request classes are complete. The GPU, the policies and the server are still to do (Phase 1, `MemoryBlock`, is on its own branch). Colors: green = implemented, yellow = partly, orange = still to do.
 
 ## Status and color legend (used in every diagram below)
 
 | Color | Meaning |
 |---|---|
-| Green | Already implemented (today: `Model`) |
+| Green | Already implemented (today: `Model`, `Request`, `GenerativeRequest` and `EmbeddingRequest`; the requests were run against a fake GPU, the real GPU comes in Phase 3) |
 | Yellow | Partly implemented. Today: `Server` has only the supplied `readConfig` |
 | Orange | Still to implement (the students' work) |
 
@@ -44,6 +44,7 @@ classDiagram
         +GPU(blocksNum, blockSize) 🟠
         +availableSlots() size_t 🟠
         +getBlocksForMemory(memory) size_t 🟠
+        +getBlockSize() size_t 🟠
         +reserve(n, request) 🟠
         +unreserve(n, request) 🟠
         +allocateBlock(request) size_t 🟠
@@ -90,45 +91,72 @@ classDiagram
         +onLastRelease() IdleAction 🟠
         +clone() MemoryBlock* 🟠
     }
-    class Request:::todo {
+    class Request:::done {
         <<abstract>>
-        #int id 🟠
-        #const Model& model 🟠
-        #int admissionCycle 🟠
-        #vector~string~ tokens 🟠
-        #vector~size_t~ memoryBlocks 🟠
-        #size_t reservedBlocks 🟠
-        +Request(id, model, admissionCycle, prompt) 🟠
-        +dtor() virtual 🟠
-        +getNeededMemory(gpu) size_t 🟠
-        +getMaxNeededMemory() size_t 🟠
-        +getCacheableTokens() vector~string~ 🟠
-        +allocateOneBlock(gpu, slot) 🟠
-        +clone(model) Request* 🟠
-        +deallocateMemory(gpu) 🟠
-        +act(gpu) 🟠
-        +finished() bool 🟠
-        +reserveMemory(gpu) 🟠
-        +getOutput() string 🟠
-        +getNeedToUnreserve() size_t 🟠
-        +getId() int 🟠
-        +getModel() Model 🟠
-        +getAdmissionCycle() int 🟠
+        #int _id 🟢
+        #const Model& _model 🟢
+        #int _admissionCycle 🟢
+        #vector~string~ _tokens 🟢
+        #vector~size_t~ _memoryBlocks 🟢
+        #size_t _currentReservedBlocks 🟢
+        +Request(id, model, admissionCycle, prompt) 🟢
+        #Request(other, model) 🟢
+        +dtor() virtual 🟢
+        +getNeededMemory(gpu) size_t 🟢
+        +getMaxNeededMemory() size_t 🟢
+        +getCacheableTokens() vector~string~ 🟢
+        +allocateOneBlock(gpu, slot) 🟢
+        +clone(model) Request* 🟢
+        +deallocateMemory(gpu) 🟢
+        +act(gpu) 🟢
+        +finished() bool 🟢
+        +reserveMemory(gpu) 🟢
+        +getOutput() string 🟢
+        +getNeedToUnreserve() size_t 🟢
+        +getId() int 🟢
+        +getModel() Model 🟢
+        +getAdmissionCycle() int 🟢
     }
-    class GenerativeRequest:::todo {
-        -string scriptedOutput 🟠
-        -size_t maxOutputTokens 🟠
-        +GenerativeRequest(id, model, cycle, prompt, scriptedOutput, maxOutputTokens) 🟠
-        +overrides of all the pure virtual functions 🟠
+    class GenerativeRequest:::done {
+        -string _scriptedOutput 🟢
+        -size_t _maxOutputTokens 🟢
+        -vector~string~ _scriptedTokens 🟢
+        -vector~string~ _prefix 🟢
+        +GenerativeRequest(id, model, cycle, prompt, scriptedOutput, maxOutputTokens) 🟢
+        -GenerativeRequest(other, model) 🟢
+        +getNeededMemory(gpu) size_t 🟢
+        +getMaxNeededMemory() size_t 🟢
+        +getCacheableTokens() vector~string~ 🟢
+        +getOutput() string 🟢
+        +finished() bool 🟢
+        +getNeedToUnreserve() size_t 🟢
+        +allocateOneBlock(gpu, slot) 🟢
+        +clone(model) Request* 🟢
+        +reserveMemory(gpu) 🟢
+        +act(gpu) 🟢
     }
-    class EmbeddingRequest:::todo {
-        +EmbeddingRequest(id, model, cycle, prompt) 🟠
-        +overrides of all the pure virtual functions 🟠
+    class EmbeddingRequest:::done {
+        -size_t _processed 🟢
+        -vector~int~ _result 🟢
+        +EmbeddingRequest(id, model, cycle, prompt) 🟢
+        -EmbeddingRequest(other, model) 🟢
+        +getNeededMemory(gpu) size_t 🟢
+        +getMaxNeededMemory() size_t 🟢
+        +getCacheableTokens() vector~string~ 🟢
+        +getOutput() string 🟢
+        +finished() bool 🟢
+        +getNeedToUnreserve() size_t 🟢
+        +allocateOneBlock(gpu, slot) 🟢
+        +clone(model) Request* 🟢
+        +reserveMemory(gpu) 🟢
+        +act(gpu) 🟢
     }
     class Model:::done {
         -string modelId 🟢
         -size_t embeddingSize 🟢
         +Model(id, embeddingSize) 🟢
+        +getId() string 🟢
+        +getEmbeddingSize() size_t 🟢
         +tokenizer(text) vector~string~ 🟢
         +generateTokenEmbedding(tokens, gpu, slot, offset) 🟢
         -mixByte(state, byte) uint64 🟢
