@@ -214,16 +214,6 @@ void checkLog(GPU& gpu, const std::vector<std::string>& expected, const char* fi
 #define CHECK_NO_LOG(gpu) checkLog((gpu), std::vector<std::string>(), __FILE__, __LINE__)
 #define CHECK_CLEAN(gpu) CHECK_EQ(st(gpu).violations, 0)
 
-// like CHECK, but prints what the case was (used in loops over many sizes and prompts)
-#define CASE_CHECK(cond, context)                                                           \
-    do {                                                                                    \
-        if (!(cond)) {                                                                      \
-            ++mini::failedChecks();                                                         \
-            std::cerr << "  " << __FILE__ << ":" << __LINE__ << ": " << (context) << ": "   \
-                      << #cond << "\n";                                                     \
-        }                                                                                   \
-    } while (0)
-
 void setCached(GPU& gpu, std::size_t matchedTokens, const std::vector<std::size_t>& slots) {
     FakeState& f = st(gpu);
     f.cached.matchedTokens = matchedTokens;

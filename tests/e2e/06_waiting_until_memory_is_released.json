@@ -1,0 +1,35 @@
+{
+  "scheduling_policy": "arrivalOrder",
+  "block_size": 4,
+  "gpus": [
+    {
+      "memory_bytes": 12
+    }
+  ],
+  "models": [
+    {
+      "id": "gpt",
+      "embedding_size": 2
+    }
+  ],
+  "requests": [
+    {
+      "id": 1,
+      "type": "generative",
+      "model": "gpt",
+      "cycle": 0,
+      "prompt": "a b",
+      "scripted_output": "c d",
+      "max_output_tokens": 2
+    },
+    {
+      "id": 2,
+      "type": "generative",
+      "model": "gpt",
+      "cycle": 0,
+      "prompt": "e f",
+      "scripted_output": "g h",
+      "max_output_tokens": 2
+    }
+  ]
+}

@@ -1,0 +1,3 @@
+rejected 1 cycle=0
+finished 2 cycle=1 gpu=0: b
+summary: cycles=2 cache_hits=0 evictions=0

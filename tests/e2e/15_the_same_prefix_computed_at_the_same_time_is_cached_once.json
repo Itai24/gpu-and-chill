@@ -1,0 +1,44 @@
+{
+  "scheduling_policy": "arrivalOrder",
+  "block_size": 4,
+  "gpus": [
+    {
+      "memory_bytes": 16
+    }
+  ],
+  "models": [
+    {
+      "id": "gpt",
+      "embedding_size": 2
+    }
+  ],
+  "requests": [
+    {
+      "id": 1,
+      "type": "generative",
+      "model": "gpt",
+      "cycle": 0,
+      "prompt": "a b c",
+      "scripted_output": "x",
+      "max_output_tokens": 1
+    },
+    {
+      "id": 2,
+      "type": "generative",
+      "model": "gpt",
+      "cycle": 0,
+      "prompt": "a b c",
+      "scripted_output": "x",
+      "max_output_tokens": 1
+    },
+    {
+      "id": 3,
+      "type": "generative",
+      "model": "gpt",
+      "cycle": 4,
+      "prompt": "a b c x y",
+      "scripted_output": "z",
+      "max_output_tokens": 1
+    }
+  ]
+}

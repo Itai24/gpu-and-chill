@@ -8,7 +8,7 @@
 ## How to work on each step
 
 1. Read the PDF section for it.
-2. Run the matching test (`make -C tests <name>`). It should fail first.
+2. Run the matching test (`make -C tests <name>`). It should fail first. The names are `memory_block`, `request`, `gpu`, `policy`, `server` and `e2e` (the real program on `tests/e2e`); `all_tests` runs everything, and `valgrind_<name>` runs one under valgrind inside the container.
 3. Write the code. Compile with the exact flags: no warnings.
 4. Run the test under valgrind (inside the dev container). No leaks, no invalid reads or writes.
 5. Be able to explain, in your own words, every line and every "Keep in mind" question for the step.
@@ -86,7 +86,7 @@ Formulas (n = prompt tokens, m = `maxOutputTokens`, e = embedding size, B = bloc
 
 ## Phase 3: GPU [4.4.3, 4.2]
 
-Files: `include/GPU.h`, `src/GPU.cpp`. Tests to write first: `tests/test_gpu.cpp` (needs the `Model`, `Request` and `MemoryBlock` objects, so build after Phases 1 and 2).
+Files: `include/GPU.h`, `src/GPU.cpp`. Tests (already written, they fail until you implement the GPU): `tests/test_gpu.cpp`, 53 tests. Run: `make -C tests gpu`, and `valgrind_gpu` in the container. They use only the public functions of `GPU.h`, so the private design is yours. Two things they require that the skeleton does not show: the GPU must keep reservations so that a **clone** of a request finds them (the server copies the GPU and then clones the requests), and it must restore the reference counts of the blocks when it is copied.
 
 - [ ] **3.1 Slots and counters.** Constructor (empty slots, no reservations), `availableSlots() = blocksNum - active blocks - reserved`, `getBlocksForMemory` (round up), `reserve`/`unreserve` (per request and in total), `readFromBlock`/`writeToBlock` (by slot).
 - [ ] `getBlockSize()`: declared in `GPU.h`, returns `blockSize`. The requests call it to compute the tokens per block.
@@ -101,22 +101,22 @@ Files: `include/GPU.h`, `src/GPU.cpp`. Tests to write first: `tests/test_gpu.cpp
   - Copy: clone every block with `clone()` (keeps the concrete type), copy the per-slot model id and key, reservations and counters, and **restore the reference counts** (a clone starts at 0).
   - Move: steal the vector; the moved-from GPU must be safe to destroy.
   - Questions: why `clone()` instead of `new KVBlock(*block)`? why do the reference counts need restoring?
-- [ ] **Makefile:** a rule and a link entry for `GPU.cpp`, and a `tests/Makefile` rule for `test_gpu` (it links `GPU.o`, `MemoryBlock.o`, `Request.o` and `Model.o`).
+- [ ] **Makefile:** a rule and a link entry for `GPU.cpp` in the root Makefile (`tests/Makefile` already has the `gpu` rule). When `src/GPU.cpp` exists, `make -C tests request` says that the fake-GPU test of the requests is retired: from then on the requests are tested with the real GPU by the gpu, server and e2e tests.
 
 ## Phase 4: Scheduling policies [4.4.6]
 
-Files: `include/SchedulingPolicy.h`, `src/SchedulingPolicy.cpp`. Tests to write first: `tests/test_policy.cpp` (the example on the printed pages 14 to 15 is a ready-made test).
+Files: `include/SchedulingPolicy.h`, `src/SchedulingPolicy.cpp`. Tests (already written): `tests/test_policy.cpp`, 31 tests, including the example on the printed pages 14 to 15 and a comparison with a simple sort on 150 random sets of requests. Run: `make -C tests policy`. They do not compile until the three policy classes declare `choose` and `clone` (today they are abstract).
 
 - [ ] **4.1 `ArrivalOrderPolicy`:** lower `admissionCycle` first.
 - [ ] **4.2 `ShortestJobPolicy`:** fewer `getBlocksForMemory(getMaxNeededMemory())` first.
 - [ ] **4.3 `LongestPrefixPolicy`:** larger cached prefix `h` on any GPU right now first; 0 for embedding requests.
 - [ ] All three: ties by the lower `id`; return indices into `eligible` as a permutation; do not change the requests or the GPUs; implement `clone()`.
 - [ ] Share the prefix-matching logic with admission instead of writing it twice.
-- [ ] **Makefile:** a rule and a link entry for `SchedulingPolicy.cpp`, and a `tests/Makefile` rule for `test_policy`.
+- [ ] **Makefile:** a rule and a link entry for `SchedulingPolicy.cpp` in the root Makefile (`tests/Makefile` already has the `policy` rule).
 
 ## Phase 5: Server [4.4.1, 4.1, 4.3]
 
-Files: `include/Server.h`, `src/Server.cpp` (`readConfig` is supplied). Tests to write first: `tests/test_server.cpp` and end-to-end runs of `bin/server` on configs in `configs/`.
+Files: `include/Server.h`, `src/Server.cpp` (`readConfig` is supplied). Tests (already written): `tests/test_server.cpp` (65 tests: scenarios, copy and move at every step, random simulations) and 19 end-to-end scenarios in `tests/e2e/` that run on the real `bin/server`. Run: `make -C tests server`, `make -C tests e2e`, and the `valgrind_` versions in the container. Read `tests/e2e/README.md` first: it lists the assumptions about the output that the PDF does not state in words.
 
 - [ ] **5.1 Constructor.** Build from `Config`: GPUs (`memoryBytes / blockSize` slots each), models, requests (create the right type per `RequestType`), the policy from its name (`arrivalOrder`, `shortestJob`, `longestPrefix`). Everything starts in `nonSubmittedRequests`.
 - [ ] **5.2 Destructor.** Delete the policy, the models and every request in the three vectors.
@@ -133,7 +133,7 @@ Files: `include/Server.h`, `src/Server.cpp` (`readConfig` is supplied). Tests to
   - Move: steal everything; the moved-from server has no GPUs, models, requests or policy, cycle 0, is safe to destroy, and `serve()` on it prints only `summary: cycles=0 cache_hits=0 evictions=0`.
   - Questions: who owns each object? what exactly is shared between a server and its copy?
 - [ ] Decide (read the PDF and the forum): how the `cycles` number in the summary is counted.
-- [ ] **Makefile:** `Server.cpp` and `Model.cpp` already have rules. Add `tests/Makefile` rules for `test_server` if you write it.
+- [ ] **Makefile:** `Server.cpp` and `Model.cpp` already have rules, and `tests/Makefile` has the `server` and `e2e` rules.
 
 ## Phase 6: Verification and submission
 

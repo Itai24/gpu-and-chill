@@ -84,4 +84,14 @@ inline int runAll() {
 
 #define CHECK_EQ(a, b) mini::checkEq((a), (b), #a, #b, __FILE__, __LINE__)
 
+// Like CHECK, but it also prints what the case was. Used in loops over many sizes, prompts or random seeds.
+#define CASE_CHECK(cond, context)                                                           \
+    do {                                                                                    \
+        if (!(cond)) {                                                                      \
+            ++mini::failedChecks();                                                         \
+            std::cerr << "  " << __FILE__ << ":" << __LINE__ << ": " << (context) << ": "   \
+                      << #cond << "\n";                                                     \
+        }                                                                                   \
+    } while (0)
+
 #endif
