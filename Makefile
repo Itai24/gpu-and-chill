@@ -1,3 +1,6 @@
+# Every object also depends on the headers, so that changing a .h file rebuilds the objects.
+HEADERS = $(wildcard include/*.h)
+
 bin/server: bin/Server.o \
             bin/Main.o \
             bin/Model.o \
@@ -15,28 +18,28 @@ bin/server: bin/Server.o \
 	    bin/EmbeddingRequest.o \
 	    bin/GPU.o
 
-bin/GPU.o: src/GPU.cpp
+bin/GPU.o: src/GPU.cpp $(HEADERS)
 	g++ -Wall -Weffc++ -std=c++11 -c -Iinclude src/GPU.cpp -o bin/GPU.o
 
-bin/Request.o: src/Request.cpp
+bin/Request.o: src/Request.cpp $(HEADERS)
 	g++ -Wall -Weffc++ -std=c++11 -c -Iinclude src/Request.cpp -o bin/Request.o
 
-bin/GenerativeRequest.o: src/GenerativeRequest.cpp
+bin/GenerativeRequest.o: src/GenerativeRequest.cpp $(HEADERS)
 	g++ -Wall -Weffc++ -std=c++11 -c -Iinclude src/GenerativeRequest.cpp -o bin/GenerativeRequest.o
 
-bin/EmbeddingRequest.o: src/EmbeddingRequest.cpp
+bin/EmbeddingRequest.o: src/EmbeddingRequest.cpp $(HEADERS)
 	g++ -Wall -Weffc++ -std=c++11 -c -Iinclude src/EmbeddingRequest.cpp -o bin/EmbeddingRequest.o
 
-bin/MemoryBlock.o: src/MemoryBlock.cpp
+bin/MemoryBlock.o: src/MemoryBlock.cpp $(HEADERS)
 	g++ -Wall -Weffc++ -std=c++11 -c -Iinclude src/MemoryBlock.cpp -o bin/MemoryBlock.o
 
-bin/Server.o: src/Server.cpp
+bin/Server.o: src/Server.cpp $(HEADERS)
 	g++ -Wall -Weffc++ -std=c++11 -c -Iinclude src/Server.cpp -o bin/Server.o
 
-bin/Model.o: src/Model.cpp
+bin/Model.o: src/Model.cpp $(HEADERS)
 	g++ -Wall -Weffc++ -std=c++11 -c -Iinclude src/Model.cpp -o bin/Model.o
 
-bin/Main.o: src/Main.cpp
+bin/Main.o: src/Main.cpp $(HEADERS)
 	g++ -Wall -Weffc++ -std=c++11 -c -Iinclude src/Main.cpp -o bin/Main.o
 
 .PHONY: clean
