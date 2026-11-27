@@ -3,7 +3,6 @@
 #include "Model.h"
 #include "GPU.h"
 
-
 Model::Model(const std::string& id, std::size_t embeddingSize) : modelId(id), embeddingSize(embeddingSize) {}
 
 const std::string& Model::getId() const {
@@ -14,7 +13,7 @@ std::size_t Model::getEmbeddingSize() const {
     return embeddingSize;
 }
 
-std::vector<std::string> Model::tokenizer(std::string text) const{
+std::vector<std::string> Model::tokenizer(std::string text) const {
     std::vector<std::string> tokens;
     std::istringstream words(text);   // splits on whitespace, so repeated spaces make no empty words
     std::string word;
@@ -34,9 +33,6 @@ std::vector<std::string> Model::tokenizer(std::string text) const{
     }
     return tokens;
 }
-
-
-
 
 /** part of the skeleton code do not touch anything below this line */
 

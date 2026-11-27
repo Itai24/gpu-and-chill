@@ -12,8 +12,8 @@ MemoryBlock::MemoryBlock(const MemoryBlock& other)
     copy(other);
 }
 
-MemoryBlock& MemoryBlock::operator=(const MemoryBlock& other){
-    if (this != &other){
+MemoryBlock& MemoryBlock::operator=(const MemoryBlock& other) {
+    if (this != &other) {
         delete[] data;
         copy(other);
     }
@@ -27,8 +27,8 @@ MemoryBlock::MemoryBlock(MemoryBlock&& other) noexcept
     other.refCount = 0;
 }
 
-MemoryBlock& MemoryBlock::operator=(MemoryBlock&& other) noexcept{
-    if (this != &other){
+MemoryBlock& MemoryBlock::operator=(MemoryBlock&& other) noexcept {
+    if (this != &other) {
         delete[] data;
         size = other.size;
         refCount = other.refCount;

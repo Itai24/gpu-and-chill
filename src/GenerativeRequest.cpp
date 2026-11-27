@@ -9,8 +9,8 @@ GenerativeRequest::GenerativeRequest(int id, const Model& model, int admissionCy
       _maxOutputTokens(maxOutputTokens),
       _scriptedTokens(model.tokenizer(scriptedOutput)),
       _prefix() {
-    // TODO: tokenizing the whole scripted output and then cutting it wastes time and memory on a very long output.
-    // Stop reading tokens after maxOutputTokens instead (for example an overload of Model::tokenizer with a limit).
+    // The whole scripted output is tokenized and then cut to the cap. Stopping early would need a second tokenizer in
+    // Model, which only pays off when the scripted output is much longer than maxOutputTokens.
     if (_scriptedTokens.size() > maxOutputTokens) {
         _scriptedTokens.resize(maxOutputTokens);
     }
@@ -87,15 +87,7 @@ void GenerativeRequest::act(GPU& gpu) {
         return;
     }
 
-    // The next token: a prompt token (prefill) or, after the prompt, a scripted output token (decode).
-    std::size_t pos = _prefix.size();
-    std::string curToken;
-
-    if (pos < _tokens.size()) {
-        curToken = _tokens[pos];
-    } else {
-        curToken = _scriptedTokens[pos - _tokens.size()];
-    }
+    std::size_t pos = _prefix.size();   // the position of the token processed by this call
 
     std::size_t tokensPerBlock = gpu.getBlockSize() / _model.getEmbeddingSize();
 
@@ -106,7 +98,8 @@ void GenerativeRequest::act(GPU& gpu) {
         _currentReservedBlocks--;
     }
 
-    _prefix.push_back(curToken);
+    // The next token: a prompt token (prefill) or, after the prompt, a scripted output token (decode).
+    _prefix.push_back(pos < _tokens.size() ? _tokens[pos] : _scriptedTokens[pos - _tokens.size()]);
     std::size_t curSlot = _memoryBlocks.back();
     _model.generateTokenEmbedding(_prefix, gpu, curSlot, (pos % tokensPerBlock) * _model.getEmbeddingSize());
 
@@ -115,4 +108,3 @@ void GenerativeRequest::act(GPU& gpu) {
         gpu.assignPrefixToBlock(curSlot, _prefix, _model.getId());
     }
 }
-

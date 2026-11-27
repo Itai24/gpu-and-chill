@@ -24,5 +24,4 @@ private:
     std::uint64_t mixString(std::uint64_t state, const std::string& text) const;
 };
 
-
 #endif
