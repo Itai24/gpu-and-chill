@@ -23,7 +23,7 @@
 ### Two things that will bite you
 
 - **`-Weffc++` warnings count as failures.** It warns when a member is not set in the constructor's initializer list, and when a class with pointer members lacks a copy constructor or copy assignment operator. Initialize every member in the initializer list, and implement the Rule of 5 where you own memory.
-- **Phases 2 and 3 depend on each other.** `GPU::allocateBlock` calls `request.allocateOneBlock`, and the requests call `gpu.allocateBlock`, `acquire`, `writeToBlock`, and so on. A workable order: Phase 1, then 2.1 and 2.2 (`Request` base), then 3.1 to 3.4 (GPU), then 2.3 and 2.4 (the concrete requests), then 3.5 to 3.7. Test GPU functions that need a request with a tiny test request class inside the test file, until the real ones exist.
+- **The GPU and the requests call each other.** `GPU::allocateBlock` calls `request.allocateOneBlock`, and the requests call `gpu.allocateBlock`, `acquire`, `writeToBlock`, and so on. Phases 1 and 2 are done, so the GPU can be written next and tested with the real requests and blocks.
 
 ---
 
@@ -32,11 +32,11 @@
 - [x] Dev container opens on `spl-data-center/`.
 - [x] Repo on GitHub (private), branch `dev`.
 - [x] **Makefile: first version works.** One rule per `.cpp` that exists now; each rule's `.o` also goes in the link rule. Exact flags `-Wall -Weffc++ -std=c++11 -c -Iinclude`, only `-g` may be added. `make clean` empties `bin/` but keeps it. **The Makefile is never "finished" until the end:** it changes every time you add a source file (see "Keep the Makefile in step" above), and it is checked one last time in Phase 6.
-- [x] **Fix the skeleton headers** (these are compile errors or warnings today):
+- [x] **Fix the skeleton headers** (these were compile errors or warnings in the skeleton):
   - `SchedulingPolicy.h`: the guard is `#ifndef SCHEDULING_POLICY_H_` but `#define SCHEDULING_POLICY_H`. It needs `<vector>`, `Request.h` and `GPU.h`.
   - `GPU.h`: it uses `Request`, `GenerativeRequest` and `EmbeddingRequest` without declaring them.
   - `Model.cpp`: it needs `#include "GPU.h"` (it calls `gpu.writeToBlock`).
-  - `Request.h`: virtual functions without a virtual destructor (moved to step 2.1; the `-Wnon-virtual-dtor` warnings stay until then).
+  - `Request.h`: virtual functions without a virtual destructor (done in step 2.1).
 - [x] **`Model` constructor and `tokenizer`** [4.4.2]. Do not touch `generateTokenEmbedding`, `mixByte`, `mixString`.
   - Constructor stores the id and the embedding size.
   - `tokenizer` splits by spaces and removes every character that isn't a digit or an English letter.
@@ -45,20 +45,20 @@
 
 ## Phase 1: Memory blocks [4.4.4]
 
-Files: `include/MemoryBlock.h`, `src/MemoryBlock.cpp`. Tests: `tests/test_memory_block.cpp` (written).
+Files: `include/MemoryBlock.h`, `src/MemoryBlock.cpp`. Tests: `tests/test_memory_block.cpp`. **Done** by the partner (commit `3af1142`, branch `memory-block`, merged into `dev`): 47 of 47 tests pass, valgrind is clean, no compiler warnings.
 
-- [ ] **1.1 `MemoryBlock` basics.** Constructor allocates `size` ints, all 0, `refCount` 0. `readFromBlock`, `writeToBlock`, `acquire`, `release` (returns the action from `onLastRelease()`).
-- [ ] **1.2 Rule of 5 for `MemoryBlock`.** It owns `int* data`.
+- [x] **1.1 `MemoryBlock` basics.** Constructor allocates `size` ints, all 0, `refCount` 0. `readFromBlock`, `writeToBlock`, `acquire`, `release` (returns the action from `onLastRelease()`).
+- [x] **1.2 Rule of 5 for `MemoryBlock`.** It owns `int* data`.
   - Virtual destructor, `delete[] data`.
   - Copy constructor and copy assignment: own copy of the data, `refCount` 0. Assignment: self-assignment safe, no leak when the sizes differ.
   - Move constructor and move assignment: steal the pointer, leave the source with `data == nullptr` so its destructor is safe.
   - Questions you must answer: why virtual? why `delete[]`? what is a moved-from object allowed to do?
-- [ ] **1.3 `KVBlock` and `EmbeddingWorkspace`.** `onLastRelease()` returns `KeepCached` and `Destroy`. `clone()` returns a `new` copy of the same concrete type.
-- [ ] **Makefile:** add the rule for `bin/MemoryBlock.o` and put it in the link rule. Run the tests, then valgrind.
+- [x] **1.3 `KVBlock` and `EmbeddingWorkspace`.** `onLastRelease()` returns `KeepCached` and `Destroy`. `clone()` returns a `new` copy of the same concrete type.
+- [x] **Makefile:** add the rule for `bin/MemoryBlock.o` and put it in the link rule. Run the tests, then valgrind.
 
 ## Phase 2: Requests [4.4.5]
 
-Files: `include/Request.h`, `src/Request.cpp` (and optionally `GenerativeRequest.cpp`, `EmbeddingRequest.cpp`). Tests to write first: `tests/test_request.cpp`.
+Files: `include/Request.h`, `src/Request.cpp` (and optionally `GenerativeRequest.cpp`, `EmbeddingRequest.cpp`). Tests: `tests/test_request.cpp` (written). **Done**: 65 of 65 tests pass against a fake GPU, also under valgrind.
 
 Formulas (n = prompt tokens, m = `maxOutputTokens`, e = embedding size, B = block size, t = B/e tokens per block):
 
@@ -69,9 +69,9 @@ Formulas (n = prompt tokens, m = `maxOutputTokens`, e = embedding size, B = bloc
 | `getNeededMemory(gpu)` | `e*(n-h+m)`, h = prompt tokens in the cached prefix on that GPU | `2e` |
 | `getCacheableTokens()` | the prompt tokens | nothing |
 
-- [x] **2.1 `Request` base.** Constructor (tokenizes the prompt with the model), the getters, virtual destructor. `model` is a non-owning reference. (Done on branch `phase2-request`. No test yet: `Request` is abstract, so `test_request.cpp` comes with the concrete classes.)
+- [x] **2.1 `Request` base.** Constructor (tokenizes the prompt with the model), the getters, virtual destructor. `model` is a non-owning reference. (Done, tested through the concrete classes.)
   - Questions: does `Request` need the Rule of 5? what happens to a `const Model&` member in a copy? why is there no copy assignment?
-- [x] **2.2 `deallocateMemory(gpu)`.** Un-reserve `getNeedToUnreserve()` blocks (only when above 0), then release every slot in `memoryBlocks`, and clear the request's own state. It compiles, but cannot be run until the GPU exists (Phase 3).
+- [x] **2.2 `deallocateMemory(gpu)`.** Un-reserve `getNeedToUnreserve()` blocks (only when above 0), then release every slot in `memoryBlocks`, and clear the request's own state. Tested against the fake GPU; the real GPU comes in Phase 3.
 - [x] **2.3 `GenerativeRequest`.** (Done. Checked against a fake GPU; the real GPU comes in Phase 3.)
   - `reserveMemory`: acquire the blocks of the cached prefix, reserve the blocks still needed.
   - `act`: one unit of work. Prefill computes the KV vector of one prompt token, decode one output token. Uses `model.generateTokenEmbedding(tokens up to and including the current one, gpu, slot, offset)`.
@@ -82,7 +82,7 @@ Formulas (n = prompt tokens, m = `maxOutputTokens`, e = embedding size, B = bloc
 - [x] Design decisions. **Decided:** `_currentReservedBlocks` means "reserved and not used yet", is set in `reserveMemory` and goes down in `act()` (`allocateOneBlock` is `const`). A generative request keeps `_prefix` (the tokens processed so far, its size is the position) and `_scriptedTokens` (the scripted output tokenized with `model.tokenizer` and cut to `maxOutputTokens`). An embedding request keeps its running sum **inside the workspace blocks** (the sum at flat positions `0 .. e-1`, the current token's vector at `e .. 2e-1`), plus `_processed` and `_result` (the mean, saved on the last `act()`); an empty prompt prints `embeddingSize` zeros. Data members of the request classes start with an underscore, and `clone` uses a private constructor that copies everything except the model.
 - [x] **`Model` getters** `getId()` and `getEmbeddingSize()` (needed from 2.3 on; the only change to `Model`).
 - [x] **Makefile:** the root Makefile has rules and link entries for `Request.cpp`, `GenerativeRequest.cpp` and `EmbeddingRequest.cpp`, and `tests/Makefile` has the `request` and `valgrind_request` rules.
-- [x] **`tests/test_request.cpp`.** 65 tests against a fake GPU that checks the PDF rules (run `make -C tests request`, or `valgrind_request` in the container). Checked by planting 13 bugs in a copy of the code: all were caught. When the real GPU exists (Phase 3), remove `-DFAKE_GPU` and the fake and run the same tests against it.
+- [x] **`tests/test_request.cpp`.** 65 tests against a fake GPU that checks the PDF rules (run `make -C tests request`, or `valgrind_request` in the container). Checked by planting 13 bugs in a copy of the code: all were caught. This test is retired once `src/GPU.cpp` exists (the fake cannot link with a real `GPU.h` that declares a destructor): `make -C tests request` then only prints a message.
 
 ## Phase 3: GPU [4.4.3, 4.2]
 
@@ -138,8 +138,8 @@ Files: `include/Server.h`, `src/Server.cpp` (`readConfig` is supplied). Tests (a
 ## Phase 6: Verification and submission
 
 - [ ] **Final Makefile check:** every `.cpp` in `src/` has a compile rule and is in the link rule, nothing else is compiled, the flags are exactly as required, and `make clean && make` works from scratch (including from a fresh clone, where `bin/` must exist).
-- [ ] Own configs in `configs/` that you can trace by hand: one per policy, rejection, eviction, a prefix copy between GPUs, embedding and generative together.
-- [ ] Tests that copy and move a `Server` in the middle of a run (call `step()` directly) and compare the output of the copy with the original.
+- [ ] Own configs in `configs/` that you can trace by hand: one per policy, rejection, eviction, a prefix copy between GPUs, embedding and generative together. (`tests/e2e/` already has 19 hand-traced scenarios to compare with.)
+- [ ] Tests that copy and move a `Server` in the middle of a run (call `step()` directly) and compare the output of the copy with the original. (Written in `tests/test_server.cpp`; tick when they pass.)
 - [ ] `valgrind --leak-check=full --show-reachable=yes ./bin/server <config>` on every config: `All heap blocks were freed` and `ERROR SUMMARY: 0 errors`.
 - [ ] `make clean && make`: no warnings, no errors, in the dev container.
 - [ ] No debug prints (or only inside `#ifdef DEBUG`). Output has only the lines the PDF defines.
@@ -159,7 +159,11 @@ Both partners must be able to do all of this on their own:
 
 ## Open questions to settle
 
-- How is `cycles` counted in the summary line? (PDF 4.3)
-- What should the tokenizer do with an empty prompt or a token that becomes empty after removing characters?
-- Which classes really need the Rule of 5 (decide and be ready to defend it)?
-- What does `MemoryBlock::release()` return while the count is still above 0? (The PDF only defines it for the last release.)
+- How is `cycles` counted in the summary line? (PDF 4.3) The tests assume it is the number of cycles that were run (see `tests/e2e/README.md`). Confirm with the staff.
+- Which classes really need the Rule of 5? `MemoryBlock` has it, the requests do not need it. `GPU` and `Server` are still to decide and defend.
+
+## Choices already made (be ready to explain them, and check them with the staff if unsure)
+
+- The tokenizer drops a word that becomes empty after removing symbols, and also splits on tabs and newlines.
+- `MemoryBlock::release()` returns `onLastRelease()` every time; the GPU must act on it only when the count reaches 0.
+- A request with an empty prompt: an embedding request prints `embeddingSize` zeros.

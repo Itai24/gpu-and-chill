@@ -2,17 +2,17 @@
 
 > Not part of the submission (exclude from the zip). Open with a Markdown preview that renders Mermaid (VS Code: Markdown Preview Mermaid support, or GitHub).
 > **Keep this file up to date after every big architecture change** (see CLAUDE.md).
-> Last updated: 2026-11-24, state = Phases 0 and 2 done: `Model` and the three request classes are complete. The GPU, the policies and the server are still to do (Phase 1, `MemoryBlock`, is on its own branch). Colors: green = implemented, yellow = partly, orange = still to do.
+> Last updated: 2026-11-27, state = Phases 0, 1 and 2 are done: `Model`, the memory blocks and the request classes. Still to do: `GPU`, the scheduling policies and `Server`. Colors: green = implemented, yellow = partly, orange = still to do.
 
 ## Status and color legend (used in every diagram below)
 
 | Color | Meaning |
 |---|---|
-| Green | Already implemented (today: `Model`, `Request`, `GenerativeRequest` and `EmbeddingRequest`; the requests were run against a fake GPU, the real GPU comes in Phase 3) |
-| Yellow | Partly implemented. Today: `Server` has only the supplied `readConfig` |
+| Green | Already implemented. Today: `Model`; `MemoryBlock`, `KVBlock`, `EmbeddingWorkspace` (47 tests, valgrind clean); `Request`, `GenerativeRequest`, `EmbeddingRequest` (65 tests against a fake GPU, valgrind clean; not yet run with a real GPU) |
+| Yellow | Partly implemented. Today: `Server` has only the supplied `readConfig`. In the cycle chart (section 2): the step calls a request function that is written, but the server code around it is not |
 | Orange | Still to implement (the students' work) |
 
-Mermaid cannot color single lines of a class box, so each member in the class diagram ends with a dot instead: 🟢 = the code exists (a method has a body, a field is initialized and used), 🟠 = still to do. Every member from the headers is listed, plus the Rule of 5 members still to add (`dtor`, `copyCtor`, `copyAssign`, `moveCtor`, `moveAssign`; the names are placeholders, `~` would break Mermaid). Which classes really need them is for you to decide, so treat those lines as a starting list. The box color summarizes its members.
+Mermaid cannot color single lines of a class box, so each member in the class diagram ends with a dot instead: 🟢 = the code exists (a method has a body, a field is initialized and used), 🟠 = still to do. Every member from the headers is listed, plus the Rule of 5 members (`dtor`, `copyCtor`, `copyAssign`, `moveCtor`, `moveAssign`; these are short names, `~` would break Mermaid). They are written in `MemoryBlock`. In `GPU` and `Server` they are placeholders still to add: which classes really need them is for you to decide. The box color summarizes its members.
 
 When a class or node is finished and tested, change its color to green (`todo` or `partial` becomes `done` in the diagram) and update the "Last updated" line.
 
@@ -63,33 +63,34 @@ classDiagram
         +moveCtor() 🟠
         +moveAssign() 🟠
     }
-    class MemoryBlock:::todo {
+    class MemoryBlock:::done {
         <<abstract>>
-        #size_t size 🟠
-        #int refCount 🟠
-        #int* data 🟠
-        +MemoryBlock(size) 🟠
-        +writeToBlock(offset, value) 🟠
-        +readFromBlock(offset) int 🟠
-        +acquire() 🟠
-        +release() IdleAction 🟠
-        +onLastRelease() IdleAction 🟠
-        +clone() MemoryBlock* 🟠
-        +dtor() 🟠
-        +copyCtor() 🟠
-        +copyAssign() 🟠
-        +moveCtor() 🟠
-        +moveAssign() 🟠
+        #size_t size 🟢
+        #int refCount 🟢
+        #int* data 🟢
+        +MemoryBlock(size) 🟢
+        +writeToBlock(offset, value) 🟢
+        +readFromBlock(offset) int 🟢
+        +acquire() 🟢
+        +release() IdleAction 🟢
+        +onLastRelease() IdleAction 🟢
+        +clone() MemoryBlock* 🟢
+        +dtor() virtual 🟢
+        +copyCtor() 🟢
+        +copyAssign() 🟢
+        +moveCtor() 🟢
+        +moveAssign() 🟢
+        -copy(other) 🟢
     }
-    class KVBlock:::todo {
-        +KVBlock(size) 🟠
-        +onLastRelease() IdleAction 🟠
-        +clone() MemoryBlock* 🟠
+    class KVBlock:::done {
+        +KVBlock(size) 🟢
+        +onLastRelease() IdleAction 🟢
+        +clone() MemoryBlock* 🟢
     }
-    class EmbeddingWorkspace:::todo {
-        +EmbeddingWorkspace(size) 🟠
-        +onLastRelease() IdleAction 🟠
-        +clone() MemoryBlock* 🟠
+    class EmbeddingWorkspace:::done {
+        +EmbeddingWorkspace(size) 🟢
+        +onLastRelease() IdleAction 🟢
+        +clone() MemoryBlock* 🟢
     }
     class Request:::done {
         <<abstract>>
@@ -234,12 +235,16 @@ flowchart TD
     O --> P([return true])
 
     classDef done fill:#c8e6c9,stroke:#2e7d32,color:#000
+    classDef partial fill:#fff3b0,stroke:#b28900,color:#000
     classDef todo fill:#ffcc99,stroke:#e65100,color:#000
     class S0 done
-    class S1,A,B,Z,C,C2,C3,D,E,F,G,H,I,J,K,L,M,N,O,P todo
+    class J,L,M,N partial
+    class S1,A,B,Z,C,C2,C3,D,E,F,G,H,I,K,O,P todo
 ```
 
 ## 3. Block lifecycle (PDF sections 4.2 and 4.4.3)
+
+The blocks already say what should happen on the last release (`onLastRelease`: `KeepCached` or `Destroy`). The `GPU` that moves them between these states is not written yet.
 
 ```mermaid
 stateDiagram-v2

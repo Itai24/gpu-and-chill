@@ -31,16 +31,19 @@ The assignment PDF is at `../Assignment_1_SPL_2026_2027.pdf` (one folder above t
 
 ## Keep the flow chart up to date
 
-`FLOWCHART.md` holds the class/ownership diagram, the `step()` flow, and the block lifecycle, plus a table of what is implemented.
+`FLOWCHART.md` holds the class/ownership diagram, the `step()` flow, and the block lifecycle, colored by what is implemented.
 **After every big architecture change** (a new class, a changed ownership or copy/move design, a change in the cycle flow, in admission or in eviction), update `FLOWCHART.md` in the same piece of work and bump its "Last updated" line. Small edits inside a function do not need an update. If the user did not ask for the change itself, do not make it: tell them that the chart is out of date instead.
 
 ## Project layout
 
 - `include/`: `Server.h`, `GPU.h`, `MemoryBlock.h`, `Request.h`, `SchedulingPolicy.h`, `Model.h`, `json.hpp`
-- `src/`: `Main.cpp` (do not touch), `Server.cpp` (`readConfig` supplied), `Model.cpp` (`generateTokenEmbedding` supplied). The other `.cpp` files are for the students to write.
+- `src/`: `Main.cpp` (do not touch). **Done:** `Model.cpp` (`generateTokenEmbedding` supplied), `MemoryBlock.cpp`, `Request.cpp`, `GenerativeRequest.cpp`, `EmbeddingRequest.cpp`. **To do:** `GPU.cpp`, `SchedulingPolicy.cpp`, and `Server.cpp` (only the supplied `readConfig` exists).
 - `Makefile`: written by the students, **work in progress** (not finished). It will change as classes are added; each new `.cpp` file needs its own rule and a place in the link rule.
 - `configs/example1.json`: an example config for testing (not part of the submission).
-- `tests/`: TDD tests (not part of the submission). No test framework is allowed, so `mini_test.h` is a tiny assert-style runner, `tests/Makefile` is separate from the root one and links each test against the `.o` files the root Makefile builds in `bin/` (never `Main.o`). Written so far: `test_memory_block.cpp` (`make -C tests memory_block`) and `test_request.cpp` (`make -C tests request`), which runs the request classes against a **fake GPU** defined in the test file (`-DFAKE_GPU`) that also checks the PDF rules (an allocation consumes a reservation, no over-unreserve, no negative reference counts, no out-of-range access). When the real GPU exists, remove `-DFAKE_GPU`, link `GPU.o` and delete the fake. Add `valgrind_` in front of a test name to run it under valgrind in the container. Also written, before the code they test (so they fail until the students implement it): `test_gpu.cpp` (`make -C tests gpu`), `test_policy.cpp` (`policy`), `test_server.cpp` (`server`: scenarios, copy/move at every step, random simulations) and 19 end-to-end scenarios in `tests/e2e/` run on the real `bin/server` by `tests/run_e2e.sh` (`e2e`). The expected outputs in `tests/e2e/*.expected` were derived by hand from the PDF; `tests/e2e/README.md` lists the assumptions. `make -C tests all_tests` runs everything. These tests were validated against a throwaway reference solution outside the repo: never write the implementation for the students, and never change a test or an expected output to make it pass without telling them why. Tests are written before the implementation, so they fail until the students write the code; never edit a test to make it pass without telling the user.
+- `tests/`: TDD tests (not part of the submission, see `tests/README.md`). No test framework is allowed, so `mini_test.h` is a tiny assert-style runner, and `tests/Makefile` is separate from the root one and links each test against the `.o` files the root Makefile builds in `bin/` (never `Main.o`). Run `make -C tests <name>`, `valgrind_<name>` in the container, or `all_tests`.
+  - Passing today: `memory_block` (47) and `request` (65, against a **fake GPU** defined in the test file that also checks the PDF rules). `request` is retired once `src/GPU.cpp` exists.
+  - Written before the code they test, so they fail until the students implement it: `gpu`, `policy`, `server` (scenarios, copy/move at every step, random simulations) and `e2e` (19 scenarios in `tests/e2e/`, run on the real `bin/server`).
+  - The expected outputs in `tests/e2e/*.expected` were derived by hand from the PDF; `tests/e2e/README.md` lists the assumptions. The tests were validated against a throwaway reference solution outside the repo: never write the implementation for the students, and never change a test or an expected output to make it pass without telling them why.
 - `THE PLAN.md`: the detailed step-by-step plan with checkboxes (not part of the submission). Tick a step only when the students say it is done; do not tick boxes or edit the plan on your own.
 - `FLOWCHART.md`: architecture and flow diagrams (Mermaid), kept current (not part of the submission).
 - `bin/`: build output (ignored by git, `.gitignore` has `bin/*`).
@@ -50,21 +53,17 @@ The assignment PDF is at `../Assignment_1_SPL_2026_2027.pdf` (one folder above t
 - Develop and test in the course **dev container** (image `ghcr.io/bguspl/student-env:latest`, g++, make, valgrind, gdb), by opening the **`spl-data-center/` folder itself** in VS Code and choosing *Dev Containers: Reopen in Container*. Opening the parent `SPL/` folder gives an "add configuration files" prompt because `.devcontainer` is not at its root.
 - The grader uses the Linux environment. On macOS the filesystem ignores case, so be careful that the file is named exactly `Makefile`.
 - Do not install extra packages or change the dev container.
-- Git: the repo was cloned from `https://github.com/bguspl/spl27-ass1-students` (`origin`, read-only for students). The first commit `Assignment 1 skeleton` is the original skeleton. To back up work, push to a **private** repo of the students' own (`git remote set-url origin <url>`).
+- Git: the skeleton was cloned from `https://github.com/bguspl/spl27-ass1-students`; its commit `Assignment 1 skeleton` is on `main`. `origin` is now the students' own repo, `https://github.com/Itai24/gpu-and-chill` (it must be **private**). `dev` holds all the finished work; `memory-block` (Phase 1) and `phase2-request` (Phase 2) are already merged into it.
 
-## Known issues in the supplied skeleton (reported, not fixed)
+## Skeleton issues (found and already fixed)
 
-- `include/SchedulingPolicy.h`: include guard mismatch (`#ifndef SCHEDULING_POLICY_H_` vs `#define SCHEDULING_POLICY_H`) and missing includes (`<vector>`, `Request.h`, `GPU.h`).
-- `include/GPU.h` uses `Request`, `GenerativeRequest` and `EmbeddingRequest` without declaring them.
-- `src/Model.cpp` calls `gpu.writeToBlock(...)` but `Model.h` only forward-declares `GPU`, so `Model.cpp` needs `#include "GPU.h"` (currently a compile error).
-- `Request` has virtual functions but no virtual destructor (`-Wnon-virtual-dtor` warnings until the students add it).
-- Most Rule-of-5 members and destructors are not declared yet; identifying which classes need them is part of the assignment.
+The skeleton did not compile cleanly: a broken include guard in `SchedulingPolicy.h`, undeclared request classes in `GPU.h`, a missing `#include "GPU.h"` in `Model.cpp`, and no virtual destructor in `Request`. All are fixed. Still true: `Server` has no Rule of 5 yet (3 `-Weffc++` warnings until Phase 5), and the policy subclasses are empty.
 
 ## Plan the students are following (in order)
 
-0. Setup: dev container, Makefile, header fixes.
-1. `MemoryBlock`, `KVBlock`, `EmbeddingWorkspace` (raw `int*`, Rule of 5, virtual destructor, `clone()`).
-2. `Request`, `GenerativeRequest`, `EmbeddingRequest` (virtual destructor, `clone(const Model&)`, reservations, `act()`).
+0. (done) Setup: dev container, Makefile, header fixes.
+1. (done) `MemoryBlock`, `KVBlock`, `EmbeddingWorkspace` (raw `int*`, Rule of 5, virtual destructor, `clone()`).
+2. (done) `Request`, `GenerativeRequest`, `EmbeddingRequest` (virtual destructor, `clone(const Model&)`, reservations, `act()`).
 3. `GPU` (slots, reservations, `allocateBlock`, eviction, prefix cache, `copyMemoryFromOtherGPU`, counters, Rule of 5 with deep copy via `clone()` and refcount restore).
 4. Scheduling policies (ties broken by lower id; do not duplicate the prefix logic).
 5. `Server` (`step`, `serve`, admission with GPU selection, Rule of 5, copy/move in the middle of a run).

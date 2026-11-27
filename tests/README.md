@@ -14,6 +14,8 @@ the thing it checks. Run them inside the dev container (it has `g++` 13 and `val
 | `make -C tests all_tests` | | everything above |
 | `make -C tests valgrind_<name>` | | the same under valgrind: no leak, no invalid read or write (`valgrind_all` for everything) |
 
+**Status on 27/11/2026:** `memory_block` (47/47) and `request` (65/65) pass, also under valgrind. `gpu`, `policy`, `server` and `e2e` fail because `GPU`, the policies and `Server` are not written yet.
+
 ## Reading a failure
 
 - `No rule to make target bin/X.o`: the source file `src/X.cpp` or its rule in the root `Makefile` does not exist yet.
