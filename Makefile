@@ -4,14 +4,19 @@ bin/server: bin/Server.o \
             bin/MemoryBlock.o \
             bin/Request.o \
             bin/GenerativeRequest.o \
-            bin/EmbeddingRequest.o
+            bin/EmbeddingRequest.o \
+            bin/GPU.o
 	g++ -o bin/server bin/Server.o \
 	    bin/Main.o \
 	    bin/Model.o \
 	    bin/MemoryBlock.o \
 	    bin/Request.o \
 	    bin/GenerativeRequest.o \
-	    bin/EmbeddingRequest.o
+	    bin/EmbeddingRequest.o \
+	    bin/GPU.o
+
+bin/GPU.o: src/GPU.cpp
+	g++ -Wall -Weffc++ -std=c++11 -c -Iinclude src/GPU.cpp -o bin/GPU.o
 
 bin/Request.o: src/Request.cpp
 	g++ -Wall -Weffc++ -std=c++11 -c -Iinclude src/Request.cpp -o bin/Request.o

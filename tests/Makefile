@@ -51,10 +51,10 @@ valgrind_memory_block: $(BIN)/test_memory_block
 # --- Request, GenerativeRequest, EmbeddingRequest -----------------------------------------------------------
 # The requests call the GPU. test_request.cpp defines a FAKE GPU (that is what -DFAKE_GPU is for), so this test
 # does not link GPU.o. The fake checks the rules of the PDF; the real GPU is tested in test_gpu.cpp.
-# It stops working once src/GPU.cpp exists: the real GPU declares more members (a destructor, the Rule of 5 ...) than
-# the fake defines. That is the planned end of this test: from then on the requests are tested with the real GPU by
-# test_gpu.cpp, test_server.cpp and the end-to-end scenarios, and the targets below only say so.
-ifeq ($(wildcard ../src/GPU.cpp),)
+# It stops working once GPU.h declares a destructor (Rule of 5): the fake does not define it. That is the planned end of
+# this test: from then on the requests are tested with the real GPU by test_gpu.cpp, test_server.cpp and the end-to-end
+# scenarios, and the targets below only say so. While GPU.cpp is only a skeleton, the test still runs.
+ifeq ($(shell grep -c '~GPU' ../include/GPU.h),0)
 $(BIN)/test_request: test_request.cpp mini_test.h $(REQUEST_OBJS)
 	$(CXX) $(CXXFLAGS) -DFAKE_GPU test_request.cpp $(REQUEST_OBJS) -o $@
 
@@ -65,7 +65,7 @@ valgrind_request: $(BIN)/test_request
 	$(VALGRIND) $(BIN)/test_request
 else
 request valgrind_request:
-	@echo "src/GPU.cpp exists: test_request.cpp (it tests the requests against a FAKE GPU) is retired."
+	@echo "GPU.h declares a destructor: test_request.cpp (it tests the requests against a FAKE GPU) is retired."
 	@echo "The requests are tested with the real GPU by the gpu, server and e2e tests."
 endif
 

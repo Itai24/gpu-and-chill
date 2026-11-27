@@ -2,14 +2,14 @@
 
 > Not part of the submission (exclude from the zip). Open with a Markdown preview that renders Mermaid (VS Code: Markdown Preview Mermaid support, or GitHub).
 > **Keep this file up to date after every big architecture change** (see CLAUDE.md).
-> Last updated: 2026-11-27, state = Phases 0, 1 and 2 are done: `Model`, the memory blocks and the request classes. Still to do: `GPU`, the scheduling policies and `Server`. Colors: green = implemented, yellow = partly, orange = still to do.
+> Last updated: 2026-11-27, state = Phases 0, 1 and 2 are done: `Model`, the memory blocks and the request classes. `GPU` is a skeleton (stubs). Still to do: `GPU`, the scheduling policies and `Server`. Colors: green = implemented, yellow = partly, orange = still to do.
 
 ## Status and color legend (used in every diagram below)
 
 | Color | Meaning |
 |---|---|
 | Green | Already implemented. Today: `Model`; `MemoryBlock`, `KVBlock`, `EmbeddingWorkspace` (47 tests, valgrind clean); `Request`, `GenerativeRequest`, `EmbeddingRequest` (65 tests against a fake GPU, valgrind clean; not yet run with a real GPU) |
-| Yellow | Partly implemented. Today: `Server` has only the supplied `readConfig`. In the cycle chart (section 2): the step calls a request function that is written, but the server code around it is not |
+| Yellow | Partly implemented. Today: `GPU` is a skeleton (only the constructor, every other function is a stub); `Server` has only the supplied `readConfig`. In the cycle chart (section 2): the step calls a request function that is written, but the server code around it is not |
 | Orange | Still to implement (the students' work) |
 
 Mermaid cannot color single lines of a class box, so each member in the class diagram ends with a dot instead: 🟢 = the code exists (a method has a body, a field is initialized and used), 🟠 = still to do. Every member from the headers is listed, plus the Rule of 5 members (`dtor`, `copyCtor`, `copyAssign`, `moveCtor`, `moveAssign`; these are short names, `~` would break Mermaid). They are written in `MemoryBlock`. In `GPU` and `Server` they are placeholders still to add: which classes really need them is for you to decide. The box color summarizes its members.
@@ -37,11 +37,17 @@ classDiagram
         +moveCtor() 🟠
         +moveAssign() 🟠
     }
-    class GPU:::todo {
+    class GPU:::partial {
         -size_t blocksNum 🟠
         -size_t blockSize 🟠
         -vector~MemoryBlock*~ memory 🟠
-        +GPU(blocksNum, blockSize) 🟠
+        -vector~string~ modelIds 🟠
+        -vector~vector~ prefixKeys 🟠
+        -map reservations 🟠
+        -size_t reservedTotal 🟠
+        -size_t evictions 🟠
+        -size_t cacheHits 🟠
+        +GPU(blocksNum, blockSize) 🟢
         +availableSlots() size_t 🟠
         +getBlocksForMemory(memory) size_t 🟠
         +getBlockSize() size_t 🟠

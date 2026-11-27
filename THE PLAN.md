@@ -82,11 +82,13 @@ Formulas (n = prompt tokens, m = `maxOutputTokens`, e = embedding size, B = bloc
 - [x] Design decisions. **Decided:** `_currentReservedBlocks` means "reserved and not used yet", is set in `reserveMemory` and goes down in `act()` (`allocateOneBlock` is `const`). A generative request keeps `_prefix` (the tokens processed so far, its size is the position) and `_scriptedTokens` (the scripted output tokenized with `model.tokenizer` and cut to `maxOutputTokens`). An embedding request keeps its running sum **inside the workspace blocks** (the sum at flat positions `0 .. e-1`, the current token's vector at `e .. 2e-1`), plus `_processed` and `_result` (the mean, saved on the last `act()`); an empty prompt prints `embeddingSize` zeros. Data members of the request classes start with an underscore, and `clone` uses a private constructor that copies everything except the model.
 - [x] **`Model` getters** `getId()` and `getEmbeddingSize()` (needed from 2.3 on; the only change to `Model`).
 - [x] **Makefile:** the root Makefile has rules and link entries for `Request.cpp`, `GenerativeRequest.cpp` and `EmbeddingRequest.cpp`, and `tests/Makefile` has the `request` and `valgrind_request` rules.
-- [x] **`tests/test_request.cpp`.** 65 tests against a fake GPU that checks the PDF rules (run `make -C tests request`, or `valgrind_request` in the container). Checked by planting 13 bugs in a copy of the code: all were caught. This test is retired once `src/GPU.cpp` exists (the fake cannot link with a real `GPU.h` that declares a destructor): `make -C tests request` then only prints a message.
+- [x] **`tests/test_request.cpp`.** 65 tests against a fake GPU that checks the PDF rules (run `make -C tests request`, or `valgrind_request` in the container). Checked by planting 13 bugs in a copy of the code: all were caught. This test is retired once `GPU.h` declares a destructor (the fake cannot link with it): `make -C tests request` then only prints a message.
 
 ## Phase 3: GPU [4.4.3, 4.2]
 
 Files: `include/GPU.h`, `src/GPU.cpp`. Tests (already written, they fail until you implement the GPU): `tests/test_gpu.cpp`, 53 tests. Run: `make -C tests gpu`, and `valgrind_gpu` in the container. They use only the public functions of `GPU.h`, so the private design is yours. Two things they require that the skeleton does not show: the GPU must keep reservations so that a **clone** of a request finds them (the server copies the GPU and then clones the requests), and it must restore the reference counts of the blocks when it is copied.
+
+**Skeleton:** `src/GPU.cpp` exists with a stub for every declared function (only the constructor is written), and `GPU.h` has suggested private fields. Reservations are keyed by request id, an empty `prefixKeys` entry means no key. Change the design if you prefer.
 
 - [ ] **3.1 Slots and counters.** Constructor (empty slots, no reservations), `availableSlots() = blocksNum - active blocks - reserved`, `getBlocksForMemory` (round up), `reserve`/`unreserve` (per request and in total), `readFromBlock`/`writeToBlock` (by slot).
 - [ ] `getBlockSize()`: declared in `GPU.h`, returns `blockSize`. The requests call it to compute the tokens per block.
@@ -101,11 +103,13 @@ Files: `include/GPU.h`, `src/GPU.cpp`. Tests (already written, they fail until y
   - Copy: clone every block with `clone()` (keeps the concrete type), copy the per-slot model id and key, reservations and counters, and **restore the reference counts** (a clone starts at 0).
   - Move: steal the vector; the moved-from GPU must be safe to destroy.
   - Questions: why `clone()` instead of `new KVBlock(*block)`? why do the reference counts need restoring?
-- [ ] **Makefile:** a rule and a link entry for `GPU.cpp` in the root Makefile (`tests/Makefile` already has the `gpu` rule). When `src/GPU.cpp` exists, `make -C tests request` says that the fake-GPU test of the requests is retired: from then on the requests are tested with the real GPU by the gpu, server and e2e tests.
+- [ ] **Makefile:** a rule and a link entry for `GPU.cpp` in the root Makefile (`tests/Makefile` already has the `gpu` rule). (The rule and the link entry were added with the skeleton.) When `GPU.h` declares a destructor (step 3.7), `make -C tests request` says that the fake-GPU test of the requests is retired: from then on the requests are tested with the real GPU by the gpu, server and e2e tests.
 
 ## Phase 4: Scheduling policies [4.4.6]
 
 Files: `include/SchedulingPolicy.h`, `src/SchedulingPolicy.cpp`. Tests (already written): `tests/test_policy.cpp`, 31 tests, including the example on the printed pages 14 to 15 and a comparison with a simple sort on 150 random sets of requests. Run: `make -C tests policy`. They do not compile until the three policy classes declare `choose` and `clone` (today they are abstract).
+
+**While the GPU is a skeleton:** `ArrivalOrderPolicy` does not use the GPU. `ShortestJobPolicy` needs `getBlocksForMemory` (a one-line stub today), and `LongestPrefixPolicy` needs `findLongestCachedPrefix` (returns nothing today). The policy tests also build their cache with `reserve`, `allocateBlock`, `assignPrefixToBlock` and `release`. Add a rule for `SchedulingPolicy.o` to the root Makefile first.
 
 - [ ] **4.1 `ArrivalOrderPolicy`:** lower `admissionCycle` first.
 - [ ] **4.2 `ShortestJobPolicy`:** fewer `getBlocksForMemory(getMaxNeededMemory())` first.

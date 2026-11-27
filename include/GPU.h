@@ -1,8 +1,9 @@
 #ifndef GPU_H_
 #define GPU_H_
 
-#include <string>
 #include <cstddef>
+#include <map>
+#include <string>
 #include <vector>
 
 struct PrefixMatch {
@@ -37,7 +38,19 @@ public:
 private:
     std::size_t blocksNum;
     std::size_t blockSize;
-    std::vector<MemoryBlock*> memory;
+    std::vector<MemoryBlock*> memory;                        // one entry per slot, nullptr = empty slot
+
+    // The cache key of every slot (parallel to memory). An empty prefix means that the block has no key.
+    std::vector<std::string> modelIds;
+    std::vector<std::vector<std::string> > prefixKeys;
+
+    std::map<int, std::size_t> reservations;                 // request id -> blocks reserved and not allocated yet
+    std::size_t reservedTotal;                               // the sum of all the reservations
+    std::size_t evictions;                                   // for the summary line
+    std::size_t cacheHits;                                   // for the summary line
+
+    // TODO (step 3.7): the destructor and the rest of the Rule of 5.
+    // TODO: the server will also need to read the two counters and to know whether a slot is idle.
 };
 
 #endif

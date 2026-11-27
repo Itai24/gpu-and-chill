@@ -10,8 +10,8 @@
 // The fake allocateBlock also does the double dispatch of the PDF: it calls request.allocateOneBlock, which has
 // to call back the right addMemoryBlock overload.
 //
-// When the real GPU exists, remove -DFAKE_GPU from tests/Makefile, link GPU.o, and keep this file as the
-// description of what a request expects from its GPU.
+// Once GPU.h declares a destructor this fake cannot link any more, and tests/Makefile retires the test: keep this
+// file as the description of what a request expects from its GPU.
 #ifndef FAKE_GPU
 #error "test_request.cpp needs -DFAKE_GPU (see tests/Makefile)"
 #endif

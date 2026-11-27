@@ -37,11 +37,11 @@ The assignment PDF is at `../Assignment_1_SPL_2026_2027.pdf` (one folder above t
 ## Project layout
 
 - `include/`: `Server.h`, `GPU.h`, `MemoryBlock.h`, `Request.h`, `SchedulingPolicy.h`, `Model.h`, `json.hpp`
-- `src/`: `Main.cpp` (do not touch). **Done:** `Model.cpp` (`generateTokenEmbedding` supplied), `MemoryBlock.cpp`, `Request.cpp`, `GenerativeRequest.cpp`, `EmbeddingRequest.cpp`. **To do:** `GPU.cpp`, `SchedulingPolicy.cpp`, and `Server.cpp` (only the supplied `readConfig` exists).
+- `src/`: `Main.cpp` (do not touch). **Done:** `Model.cpp` (`generateTokenEmbedding` supplied), `MemoryBlock.cpp`, `Request.cpp`, `GenerativeRequest.cpp`, `EmbeddingRequest.cpp`. **Skeleton:** `GPU.cpp` (only the constructor is written, everything else is a stub). **To do:** the rest of `GPU.cpp`, `SchedulingPolicy.cpp`, and `Server.cpp` (only the supplied `readConfig` exists).
 - `Makefile`: written by the students, **work in progress** (not finished). It will change as classes are added; each new `.cpp` file needs its own rule and a place in the link rule.
 - `configs/example1.json`: an example config for testing (not part of the submission).
 - `tests/`: TDD tests (not part of the submission, see `tests/README.md`). No test framework is allowed, so `mini_test.h` is a tiny assert-style runner, and `tests/Makefile` is separate from the root one and links each test against the `.o` files the root Makefile builds in `bin/` (never `Main.o`). Run `make -C tests <name>`, `valgrind_<name>` in the container, or `all_tests`.
-  - Passing today: `memory_block` (47) and `request` (65, against a **fake GPU** defined in the test file that also checks the PDF rules). `request` is retired once `src/GPU.cpp` exists.
+  - Passing today: `memory_block` (47) and `request` (65, against a **fake GPU** defined in the test file that also checks the PDF rules). `request` is retired once `GPU.h` declares a destructor.
   - Written before the code they test, so they fail until the students implement it: `gpu`, `policy`, `server` (scenarios, copy/move at every step, random simulations) and `e2e` (19 scenarios in `tests/e2e/`, run on the real `bin/server`).
   - The expected outputs in `tests/e2e/*.expected` were derived by hand from the PDF; `tests/e2e/README.md` lists the assumptions. The tests were validated against a throwaway reference solution outside the repo: never write the implementation for the students, and never change a test or an expected output to make it pass without telling them why.
 - `THE PLAN.md`: the detailed step-by-step plan with checkboxes (not part of the submission). Tick a step only when the students say it is done; do not tick boxes or edit the plan on your own.
