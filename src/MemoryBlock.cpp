@@ -67,6 +67,10 @@ void MemoryBlock::copy(const MemoryBlock& other) {
     }
 }
 
+int MemoryBlock::getRefCount() const {
+    return refCount;
+}
+
 KVBlock::KVBlock(std::size_t size) : MemoryBlock(size) {}
 
 IdleAction KVBlock::onLastRelease() const {

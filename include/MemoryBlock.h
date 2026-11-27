@@ -23,6 +23,7 @@ public:
     void writeToBlock(std::size_t offset, int value);
     void acquire();
     IdleAction release();
+    int getRefCount() const;
 private:
     void copy(const MemoryBlock& other);
 };
