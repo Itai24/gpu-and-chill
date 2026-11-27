@@ -18,12 +18,12 @@
 
 - **Every new `.cpp` in `src/` needs three changes:** a compile rule (`bin/X.o: src/X.cpp`), `bin/X.o` added to the link rule, and, if you wrote a test for it, a rule in `tests/Makefile` that links the objects the test needs. A forgotten file shows up as an "undefined reference" at link time.
 - **Do not add new folders.** The submission may contain only `bin/`, `include/` (`*.h` and `json.hpp`), `src/` (`*.cpp`), `Makefile` and an optional `README.md`. Sources go directly in `src/` and headers directly in `include/`. If you ever do add a folder, the Makefile rules and the include paths (`-Iinclude`) must be changed to match, and the zip must still follow that structure.
-- A new header only needs a Makefile change if you rely on make rebuilding when it changes; this Makefile does not track headers, so after editing a `.h` run `make clean && make`.
+- Every compile rule depends on `$(HEADERS)` (all of `include/*.h`), so editing a header rebuilds the objects. Write new rules the same way: `bin/X.o: src/X.cpp $(HEADERS)`.
 
 ### Two things that will bite you
 
 - **`-Weffc++` warnings count as failures.** It warns when a member is not set in the constructor's initializer list, and when a class with pointer members lacks a copy constructor or copy assignment operator. Initialize every member in the initializer list, and implement the Rule of 5 where you own memory.
-- **The GPU and the requests call each other.** `GPU::allocateBlock` calls `request.allocateOneBlock`, and the requests call `gpu.allocateBlock`, `acquire`, `writeToBlock`, and so on. Phases 1 and 2 are done, so the GPU can be written next and tested with the real requests and blocks.
+- **The GPU and the requests call each other.** `GPU::allocateBlock` calls `request.allocateOneBlock`, and the requests call `gpu.allocateBlock`, `acquire`, `writeToBlock`, and so on. All three (blocks, requests, GPU) are written now.
 
 ---
 
@@ -86,30 +86,32 @@ Formulas (n = prompt tokens, m = `maxOutputTokens`, e = embedding size, B = bloc
 
 ## Phase 3: GPU [4.4.3, 4.2]
 
-Files: `include/GPU.h`, `src/GPU.cpp`. Tests (already written, they fail until you implement the GPU): `tests/test_gpu.cpp`, 53 tests. Run: `make -C tests gpu`, and `valgrind_gpu` in the container. They use only the public functions of `GPU.h`, so the private design is yours. Two things they require that the skeleton does not show: the GPU must keep reservations so that a **clone** of a request finds them (the server copies the GPU and then clones the requests), and it must restore the reference counts of the blocks when it is copied.
+Files: `include/GPU.h`, `src/GPU.cpp`. **Done**: `tests/test_gpu.cpp`, 53 of 53 tests pass, also under valgrind. Run: `make -C tests gpu`, and `valgrind_gpu` in the container. They use only the public functions of `GPU.h`, so the private design is yours. Two things they require that the skeleton does not show: the GPU must keep reservations so that a **clone** of a request finds them (the server copies the GPU and then clones the requests), and it must restore the reference counts of the blocks when it is copied.
 
-**Skeleton:** `src/GPU.cpp` exists with a stub for every declared function (only the constructor is written), and `GPU.h` has suggested private fields. Reservations are keyed by request id, an empty `prefixKeys` entry means no key. Change the design if you prefer.
+**Design chosen (be ready to explain it):** `memory` is a `vector<MemoryBlock*>` with one entry per slot (`nullptr` = empty). `keys` is a parallel vector of `SlotKey` (model id and prefix; an empty prefix = no key). Reservations are a `map` from request id to the number of blocks, plus their sum `reservedTotal`. `NOT_FOUND` is a private `static const` that is never a real slot number.
 
-- [ ] **3.1 Slots and counters.** Constructor (empty slots, no reservations), `availableSlots() = blocksNum - active blocks - reserved`, `getBlocksForMemory` (round up), `reserve`/`unreserve` (per request and in total), `readFromBlock`/`writeToBlock` (by slot).
-- [ ] `getBlockSize()`: declared in `GPU.h`, returns `blockSize`. The requests call it to compute the tokens per block.
-- [ ] Decide where `cache_hits` is counted. The requests call `gpu.acquire(slot)` for the cached blocks at admission, but `acquire` alone cannot tell a cache hit from any other acquire.
-- [ ] **3.2 `allocateBlock(request)`.** Lowest empty slot; if none, evict the idle block with the lowest slot index (count an eviction). It must only work if the request still has a reservation; consume one reserved block. The new block has no key, starts at `refCount 0`, and the request acquires it. Dispatch through `request.allocateOneBlock(*this, slot)`, which calls `addMemoryBlock` (two overloads).
-- [ ] **3.3 `acquire` and `release`.** On the last release ask the block: `KeepCached` leaves an idle block, unless it has no prefix key, then it is deleted. `Destroy` deletes it and empties the slot.
-- [ ] **3.4 Prefix cache.** `assignPrefixToBlock(block, prefixTokens, modelId)`; if the same model and key already exist in another block, the block stays without a key. `findLongestCachedPrefix` returns the chain of slots for keys of the first `t, 2t, 3t, ...` prompt tokens, up to the first missing one, and the number of matched tokens.
-- [ ] **3.5 `copyMemoryFromOtherGPU(other, blocks)`.** Copy the cached blocks with their keys. Skip a block whose key this GPU already has. Place copies like new blocks (empty slot first, else evict the lowest idle block), but never evict a block of the chain being copied. Copies are idle; the request then acquires them as cache hits.
-- [ ] **3.6 Counters.** Cache hits (cached blocks acquired at admission, including copied ones) and evictions (idle blocks deleted to make room).
-- [ ] **3.7 Rule of 5 for `GPU`.** It owns `MemoryBlock*` in `memory`.
+- [x] **3.1 Slots and counters.** Constructor (empty slots, no reservations), `availableSlots() = blocksNum - active blocks - reserved`, `getBlocksForMemory` (round up), `reserve`/`unreserve` (per request and in total), `readFromBlock`/`writeToBlock` (by slot).
+- [x] `getBlockSize()`: returns `blockSize`. The requests call it to compute the tokens per block.
+- [x] Where `cache_hits` is counted: in `GPU::acquire`, which the requests call only for the cached blocks at admission. `allocateBlock` and the GPU's copy call `acquire` on the block itself, so they are not counted.
+- [x] **3.2 `allocateBlock(request)`.** Lowest empty slot; if none, evict the idle block with the lowest slot index (count an eviction). It works only if the request still has a reservation (otherwise it returns `NOT_FOUND`) and consumes one reserved block. The new block has no key and the GPU gives it to the request with reference count 1. Dispatch through `request.allocateOneBlock(*this, slot)`, which calls `addMemoryBlock` (two overloads).
+- [x] **3.3 `acquire` and `release`.** On the last release ask the block: `KeepCached` leaves an idle block, unless it has no prefix key, then it is deleted. `Destroy` deletes it and empties the slot.
+- [x] **3.4 Prefix cache.** `assignPrefixToBlock(slot, prefixTokens, modelId)`; if the same model and key already exist in another block, the block stays without a key. `findLongestCachedPrefix` returns the chain of slots for keys of the first `t, 2t, 3t, ...` prompt tokens, up to the first missing one, and the number of matched tokens. It goes over the slots once and puts every key that is a beginning of the prompt in its place in the chain, then cuts the chain at the first gap.
+- [x] **3.5 `copyMemoryFromOtherGPU(other, slots)`.** Copy the cached blocks with their keys. Skip a block whose key this GPU already has. Place copies like new blocks (empty slot first, else evict the lowest idle block), but never evict a block of the chain being copied. Copies are idle; the request then acquires them as cache hits.
+- [x] **3.6 Counters.** Cache hits (cached blocks acquired at admission, including copied ones) and evictions (idle blocks deleted to make room). The server reads them with `getEvictions()` and `getCacheHits()`; `isIdle(slot)` tells it whether a slot holds a block that nobody holds.
+- [x] **3.7 Rule of 5 for `GPU`.** It owns `MemoryBlock*` in `memory`.
   - Destructor deletes every block.
   - Copy: clone every block with `clone()` (keeps the concrete type), copy the per-slot model id and key, reservations and counters, and **restore the reference counts** (a clone starts at 0).
-  - Move: steal the vector; the moved-from GPU must be safe to destroy.
+  - Copy assignment: build a copy first, then move it into `*this`, so a failed copy leaves `*this` unchanged.
+  - Move (`noexcept`): steal the vectors; the moved-from GPU is left empty and safe to destroy.
   - Questions: why `clone()` instead of `new KVBlock(*block)`? why do the reference counts need restoring?
-- [ ] **Makefile:** a rule and a link entry for `GPU.cpp` in the root Makefile (`tests/Makefile` already has the `gpu` rule). (The rule and the link entry were added with the skeleton.) When `GPU.h` declares a destructor (step 3.7), `make -C tests request` says that the fake-GPU test of the requests is retired: from then on the requests are tested with the real GPU by the gpu, server and e2e tests.
+- [x] **Makefile:** `GPU.cpp` has a rule and a link entry in the root Makefile. `GPU.h` declares a destructor, so `make -C tests request` says that the fake-GPU test of the requests is retired: from now on the requests are tested with the real GPU by the gpu, server and e2e tests.
+- [x] `unreserve` never removes more than the request has reserved (the counters are unsigned).
 
 ## Phase 4: Scheduling policies [4.4.6]
 
 Files: `include/SchedulingPolicy.h`, `src/SchedulingPolicy.cpp`. Tests (already written): `tests/test_policy.cpp`, 31 tests, including the example on the printed pages 14 to 15 and a comparison with a simple sort on 150 random sets of requests. Run: `make -C tests policy`. They do not compile until the three policy classes declare `choose` and `clone` (today they are abstract).
 
-**While the GPU is a skeleton:** `ArrivalOrderPolicy` does not use the GPU. `ShortestJobPolicy` needs `getBlocksForMemory` (a one-line stub today), and `LongestPrefixPolicy` needs `findLongestCachedPrefix` (returns nothing today). The policy tests also build their cache with `reserve`, `allocateBlock`, `assignPrefixToBlock` and `release`. Add a rule for `SchedulingPolicy.o` to the root Makefile first.
+**Before starting:** the GPU is written, so all three policies have what they need. Add a rule for `SchedulingPolicy.o` (with `$(HEADERS)`) and a link entry to the root Makefile.
 
 - [ ] **4.1 `ArrivalOrderPolicy`:** lower `admissionCycle` first.
 - [ ] **4.2 `ShortestJobPolicy`:** fewer `getBlocksForMemory(getMaxNeededMemory())` first.
@@ -121,6 +123,8 @@ Files: `include/SchedulingPolicy.h`, `src/SchedulingPolicy.cpp`. Tests (already 
 ## Phase 5: Server [4.4.1, 4.1, 4.3]
 
 Files: `include/Server.h`, `src/Server.cpp` (`readConfig` is supplied). Tests (already written): `tests/test_server.cpp` (65 tests: scenarios, copy and move at every step, random simulations) and 19 end-to-end scenarios in `tests/e2e/` that run on the real `bin/server`. Run: `make -C tests server`, `make -C tests e2e`, and the `valgrind_` versions in the container. Read `tests/e2e/README.md` first: it lists the assumptions about the output that the PDF does not state in words.
+
+The `GPU` already has what the server needs from it: `getEvictions()` and `getCacheHits()` (the summary sums them over the GPUs) and `isIdle(slot)` (admission counts the idle blocks of a cached prefix).
 
 - [ ] **5.1 Constructor.** Build from `Config`: GPUs (`memoryBytes / blockSize` slots each), models, requests (create the right type per `RequestType`), the policy from its name (`arrivalOrder`, `shortestJob`, `longestPrefix`). Everything starts in `nonSubmittedRequests`.
 - [ ] **5.2 Destructor.** Delete the policy, the models and every request in the three vectors.
@@ -164,10 +168,13 @@ Both partners must be able to do all of this on their own:
 ## Open questions to settle
 
 - How is `cycles` counted in the summary line? (PDF 4.3) The tests assume it is the number of cycles that were run (see `tests/e2e/README.md`). Confirm with the staff.
-- Which classes really need the Rule of 5? `MemoryBlock` has it, the requests do not need it. `GPU` and `Server` are still to decide and defend.
+- Which classes really need the Rule of 5? `MemoryBlock` and `GPU` have it, the requests do not need it. `Server` is still to do.
 
 ## Choices already made (be ready to explain them, and check them with the staff if unsure)
 
 - The tokenizer drops a word that becomes empty after removing symbols, and also splits on tabs and newlines.
 - `MemoryBlock::release()` returns `onLastRelease()` every time; the GPU must act on it only when the count reaches 0.
 - A request with an empty prompt: an embedding request prints `embeddingSize` zeros.
+- `GPU::allocateBlock` for a request without a reservation returns the private `NOT_FOUND`. The requests only allocate what they reserved, so they do not check for it.
+- `GPU::unreserve` of more than was reserved removes only what was reserved.
+- The GPU does not check that slot numbers and offsets are in range: its callers pass slots that it gave them.

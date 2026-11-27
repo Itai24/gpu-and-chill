@@ -2,17 +2,17 @@
 
 > Not part of the submission (exclude from the zip). Open with a Markdown preview that renders Mermaid (VS Code: Markdown Preview Mermaid support, or GitHub).
 > **Keep this file up to date after every big architecture change** (see CLAUDE.md).
-> Last updated: 2026-11-27, state = Phases 0, 1 and 2 are done: `Model`, the memory blocks and the request classes. `GPU` is a skeleton (stubs). Still to do: `GPU`, the scheduling policies and `Server`. Colors: green = implemented, yellow = partly, orange = still to do.
+> Last updated: 2026-11-27, state = Phases 0 to 3 are done: `Model`, the memory blocks, the request classes and `GPU`. Still to do: the scheduling policies and `Server`. Colors: green = implemented, yellow = partly, orange = still to do.
 
 ## Status and color legend (used in every diagram below)
 
 | Color | Meaning |
 |---|---|
-| Green | Already implemented. Today: `Model`; `MemoryBlock`, `KVBlock`, `EmbeddingWorkspace` (47 tests, valgrind clean); `Request`, `GenerativeRequest`, `EmbeddingRequest` (65 tests against a fake GPU, valgrind clean; not yet run with a real GPU) |
-| Yellow | Partly implemented. Today: `GPU` is a skeleton (only the constructor, every other function is a stub); `Server` has only the supplied `readConfig`. In the cycle chart (section 2): the step calls a request function that is written, but the server code around it is not |
+| Green | Already implemented. Today: `Model`; `MemoryBlock`, `KVBlock`, `EmbeddingWorkspace` (47 tests); `Request`, `GenerativeRequest`, `EmbeddingRequest` (65 tests against a fake GPU, before the real one existed); `GPU` (53 tests). All valgrind clean |
+| Yellow | Partly implemented. Today: `Server` has only the supplied `readConfig`. In the cycle chart (section 2): the step calls a request or GPU function that is written, but the server code around it is not |
 | Orange | Still to implement (the students' work) |
 
-Mermaid cannot color single lines of a class box, so each member in the class diagram ends with a dot instead: 🟢 = the code exists (a method has a body, a field is initialized and used), 🟠 = still to do. Every member from the headers is listed, plus the Rule of 5 members (`dtor`, `copyCtor`, `copyAssign`, `moveCtor`, `moveAssign`; these are short names, `~` would break Mermaid). They are written in `MemoryBlock`. In `GPU` and `Server` they are placeholders still to add: which classes really need them is for you to decide. The box color summarizes its members.
+Mermaid cannot color single lines of a class box, so each member in the class diagram ends with a dot instead: 🟢 = the code exists (a method has a body, a field is initialized and used), 🟠 = still to do. Every member from the headers is listed, plus the Rule of 5 members (`dtor`, `copyCtor`, `copyAssign`, `moveCtor`, `moveAssign`; these are short names, `~` would break Mermaid). They are written in `MemoryBlock` and `GPU`. In `Server` they are placeholders still to add. The box color summarizes its members.
 
 When a class or node is finished and tested, change its color to green (`todo` or `partial` becomes `done` in the diagram) and update the "Last updated" line.
 
@@ -37,37 +37,47 @@ classDiagram
         +moveCtor() 🟠
         +moveAssign() 🟠
     }
-    class GPU:::partial {
-        -size_t blocksNum 🟠
-        -size_t blockSize 🟠
-        -vector~MemoryBlock*~ memory 🟠
-        -vector~string~ modelIds 🟠
-        -vector~vector~ prefixKeys 🟠
-        -map reservations 🟠
-        -size_t reservedTotal 🟠
-        -size_t evictions 🟠
-        -size_t cacheHits 🟠
+    class GPU:::done {
+        -size_t blocksNum 🟢
+        -size_t blockSize 🟢
+        -vector~MemoryBlock*~ memory 🟢
+        -vector~SlotKey~ keys 🟢
+        -map reservations 🟢
+        -size_t reservedTotal 🟢
+        -size_t evictions 🟢
+        -size_t cacheHits 🟢
+        -static size_t NOT_FOUND 🟢
         +GPU(blocksNum, blockSize) 🟢
-        +availableSlots() size_t 🟠
-        +getBlocksForMemory(memory) size_t 🟠
-        +getBlockSize() size_t 🟠
-        +reserve(n, request) 🟠
-        +unreserve(n, request) 🟠
-        +allocateBlock(request) size_t 🟠
-        +addMemoryBlock(GenerativeRequest, slot) 🟠
-        +addMemoryBlock(EmbeddingRequest, slot) 🟠
-        +assignPrefixToBlock(block, prefixTokens, modelId) 🟠
-        +findLongestCachedPrefix(...) PrefixMatch 🟠
-        +copyMemoryFromOtherGPU(other, blocks) 🟠
-        +acquire(slot) 🟠
-        +release(slot) 🟠
-        +readFromBlock(blockId, offset) int 🟠
-        +writeToBlock(blockId, offset, value) 🟠
-        +dtor() 🟠
-        +copyCtor() 🟠
-        +copyAssign() 🟠
-        +moveCtor() 🟠
-        +moveAssign() 🟠
+        +dtor() 🟢
+        +copyCtor() 🟢
+        +copyAssign() 🟢
+        +moveCtor() 🟢
+        +moveAssign() 🟢
+        +availableSlots() size_t 🟢
+        +getBlocksForMemory(memory) size_t 🟢
+        +getBlockSize() size_t 🟢
+        +reserve(n, request) 🟢
+        +unreserve(n, request) 🟢
+        +allocateBlock(request) size_t 🟢
+        +addMemoryBlock(GenerativeRequest, slot) 🟢
+        +addMemoryBlock(EmbeddingRequest, slot) 🟢
+        +acquire(slot) 🟢
+        +release(slot) 🟢
+        +copyMemoryFromOtherGPU(other, slots) 🟢
+        +assignPrefixToBlock(slot, prefixTokens, modelId) 🟢
+        +readFromBlock(slot, offset) int 🟢
+        +writeToBlock(slot, offset, value) 🟢
+        +findLongestCachedPrefix(modelId, embeddingSize, promptTokens) PrefixMatch 🟢
+        +getEvictions() size_t 🟢
+        +getCacheHits() size_t 🟢
+        +isIdle(slot) bool 🟢
+        -findSlotForNewBlock(isProtected) size_t 🟢
+        -findSlotWithKey(modelId, prefix) size_t 🟢
+        -clearSlot(slot) 🟢
+        -evictBlock(slot) 🟢
+        -deleteBlocks() 🟢
+        -copyBlocks(other) 🟢
+        -leaveEmpty() 🟢
     }
     class MemoryBlock:::done {
         <<abstract>>
@@ -79,6 +89,7 @@ classDiagram
         +readFromBlock(offset) int 🟢
         +acquire() 🟢
         +release() IdleAction 🟢
+        +getRefCount() int 🟢
         +onLastRelease() IdleAction 🟢
         +clone() MemoryBlock* 🟢
         +dtor() virtual 🟢
@@ -244,13 +255,13 @@ flowchart TD
     classDef partial fill:#fff3b0,stroke:#b28900,color:#000
     classDef todo fill:#ffcc99,stroke:#e65100,color:#000
     class S0 done
-    class J,L,M,N partial
-    class S1,A,B,Z,C,C2,C3,D,E,F,G,H,I,K,O,P todo
+    class C2,F,G,H,I,J,L,M,N partial
+    class S1,A,B,Z,C,C3,D,E,K,O,P todo
 ```
 
 ## 3. Block lifecycle (PDF sections 4.2 and 4.4.3)
 
-The blocks already say what should happen on the last release (`onLastRelease`: `KeepCached` or `Destroy`). The `GPU` that moves them between these states is not written yet.
+The blocks already say what should happen on the last release (`onLastRelease`: `KeepCached` or `Destroy`). The `GPU` moves them between these states.
 
 ```mermaid
 stateDiagram-v2
@@ -262,6 +273,6 @@ stateDiagram-v2
     Idle --> Active: acquire (cache hit)
     Idle --> Empty: evicted by allocateBlock or copy (counts as eviction)
 
-    classDef todo fill:#ffcc99,stroke:#e65100,color:#000
-    class Empty,Active,Idle todo
+    classDef done fill:#c8e6c9,stroke:#2e7d32,color:#000
+    class Empty,Active,Idle done
 ```

@@ -6,7 +6,7 @@ the thing it checks. Run them inside the dev container (it has `g++` 13 and `val
 | Command | Tests | What it covers |
 |---|---|---|
 | `make -C tests memory_block` | 47 | `MemoryBlock`, `KVBlock`, `EmbeddingWorkspace`: Rule of 5, clone, reference counts |
-| `make -C tests request` | 65 | `Request`, `GenerativeRequest`, `EmbeddingRequest`, against a **fake GPU** (retired once `GPU.h` declares a destructor) |
+| `make -C tests request` | 65 | `Request`, `GenerativeRequest`, `EmbeddingRequest`, against a **fake GPU** (retired: `GPU.h` declares a destructor now) |
 | `make -C tests gpu` | 53 | `GPU`: slots, reservations, allocation, eviction, the prefix cache, copying memory between GPUs, copy/move |
 | `make -C tests policy` | 31 | the three scheduling policies, the example of the PDF, a comparison with a simple sort on random sets |
 | `make -C tests server` | 65 | `Server`: `step`/`serve`, the 19 scenarios, copy and move at every step, random simulations with invariants |
@@ -14,7 +14,7 @@ the thing it checks. Run them inside the dev container (it has `g++` 13 and `val
 | `make -C tests all_tests` | | everything above |
 | `make -C tests valgrind_<name>` | | the same under valgrind: no leak, no invalid read or write (`valgrind_all` for everything) |
 
-**Status on 27/11/2026:** `memory_block` (47/47) and `request` (65/65) pass, also under valgrind. `gpu`, `policy`, `server` and `e2e` fail because `GPU` is only a skeleton and the policies and `Server` are not written yet.
+**Status on 27/11/2026:** `memory_block` (47/47) and `gpu` (53/53) pass, also under valgrind. `request` is retired. `policy`, `server` and `e2e` fail because the policies and `Server` are not written yet.
 
 ## Reading a failure
 
