@@ -108,6 +108,8 @@ private:
     std::size_t findSlotForNewBlock(const std::vector<bool>& isProtected = std::vector<bool>()) const;
     /** The slot with this model and prefix, or NOT_FOUND. */
     std::size_t findSlotWithKey(const std::string& modelId, const std::vector<std::string>& prefix) const;
+    /** Throws std::out_of_range if the slot does not exist or is empty. */
+    void checkOccupied(std::size_t slot) const;
     /** Deletes the block and its key: the slot becomes empty. */
     void clearSlot(std::size_t slot);
     /** Clears the idle block in the slot and counts an eviction. */

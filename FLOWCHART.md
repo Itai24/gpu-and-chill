@@ -2,14 +2,14 @@
 
 > Not part of the submission (exclude from the zip). Open with a Markdown preview that renders Mermaid (VS Code: Markdown Preview Mermaid support, or GitHub).
 > **Keep this file up to date after every big architecture change** (see CLAUDE.md).
-> Last updated: 2026-11-29, state = Phases 0 to 4 are done. All the functions of `Server` are written, including `step()` and `serve()`. Still to do: the `TODO: exception` places in the code, two of which cause a compile warning. Colors: green = implemented, yellow = partly, orange = still to do.
+> Last updated: 2026-11-29, state = Phases 0 to 5 are done, including the exceptions. Bad input and misuse of `GPU` and `MemoryBlock` throw standard exceptions. Still to do: the final verification and the zip (Phase 6). Colors: green = implemented, yellow = partly, orange = still to do.
 
 ## Status and color legend (used in every diagram below)
 
 | Color | Meaning |
 |---|---|
-| Green | Already implemented. Today: `Model`; `MemoryBlock`, `KVBlock`, `EmbeddingWorkspace` (47 tests); `Request`, `GenerativeRequest`, `EmbeddingRequest` (65 tests against a fake GPU, before the real one existed); `GPU` (53 tests); `SchedulingPolicy` and its three subclasses (31 tests). All valgrind clean |
-| Yellow | Partly implemented. Today: `Server` (every function is written, the exceptions are still missing) |
+| Green | Already implemented. Today: `Model`; `MemoryBlock`, `KVBlock`, `EmbeddingWorkspace` (47 tests); `Request`, `GenerativeRequest`, `EmbeddingRequest` (65 tests against a fake GPU, before the real one existed); `GPU` (53 tests); `SchedulingPolicy` and its three subclasses (31 tests); `Server` (65 tests and 19 end-to-end scenarios) with `ServerPrinter`. All valgrind clean |
+| Yellow | Partly implemented. Today: nothing |
 | Orange | Still to implement (the students' work) |
 
 Mermaid cannot color single lines of a class box, so each member in the class diagram ends with a dot instead: 🟢 = the code exists (a method has a body, a field is initialized and used), 🟠 = still to do. Every member from the headers is listed, plus the Rule of 5 members (`dtor`, `copyCtor`, `copyAssign`, `moveCtor`, `moveAssign`; these are short names, `~` would break Mermaid). They are written in `MemoryBlock`, `GPU` and `Server`. The box color summarizes its members.
@@ -20,7 +20,7 @@ When a class or node is finished and tested, change its color to green (`todo` o
 
 ```mermaid
 classDiagram
-    class Server:::partial {
+    class Server:::done {
         -int curCycle 🟢
         -vector~GPU~ gpus 🟢
         -vector~Model*~ models 🟢
@@ -83,6 +83,7 @@ classDiagram
         +isIdle(slot) bool 🟢
         -findSlotForNewBlock(isProtected) size_t 🟢
         -findSlotWithKey(modelId, prefix) size_t 🟢
+        -checkOccupied(slot) 🟢
         -clearSlot(slot) 🟢
         -evictBlock(slot) 🟢
         -deleteBlocks() 🟢

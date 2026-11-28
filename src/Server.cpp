@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <fstream>
+#include <set>
 #include <stdexcept>
 #include "json.hpp"
 
@@ -30,7 +31,7 @@ const Model& findModel(const std::vector<Model *> &models, const std::string &id
             return *model;
         }
     }
-    // TODO: exception - no model with this id (reaching the end of the function is undefined behavior)
+    throw std::invalid_argument("unknown model: " + id);
 }
 
 // False if on every GPU the blocks the request holds at the end of its run are more than the GPU has.
@@ -110,30 +111,51 @@ Server::Server(string configPath)
       policy(nullptr) {
     Config config = readConfig(configPath);
 
-    // TODO: exception - block size is 0, or a model embedding size is 0 or does not divide the block size
+    if (config.blockSize == 0) {  // checked first, the GPUs divide by it
+        throw std::invalid_argument("block size is 0");
+    }
     for (GPUConfig gpuConfig : config.gpus) {
         gpus.push_back(GPU(gpuConfig.memoryBytes / config.blockSize, config.blockSize));
     }
 
-    // TODO: exception - two models with the same id (findModel always returns the first one)
-    for (ModelConfig modelConfig : config.models) {
-        models.push_back(new Model(modelConfig.id, modelConfig.embeddingSize));
-    }
+    // If the constructor throws, the destructor does not run, so what was already allocated is freed here.
+    try {
+        for (ModelConfig modelConfig : config.models) {
+            // the test for 0 comes first, because % 0 is an error
+            if (modelConfig.embeddingSize == 0 || config.blockSize % modelConfig.embeddingSize != 0) {
+                throw std::invalid_argument("bad embedding size of model: " + modelConfig.id);
+            }
+            for (Model *model : models) {  // findModel would always return the first one
+                if (model->getId() == modelConfig.id) {
+                    throw std::invalid_argument("duplicate model id: " + modelConfig.id);
+                }
+            }
+            models.push_back(new Model(modelConfig.id, modelConfig.embeddingSize));
+        }
 
-    // TODO: if anything from here on throws, the destructor does not run, so free what was already allocated
-    // TODO: exception - a negative admission cycle (the request never arrives, so serve() never ends)
-    // TODO: exception - two requests with the same id (the GPU keeps the reservations by id)
-    for (RequestConfig reqConfig : config.requests) {
-        if (reqConfig.type == RequestType::Generative) {
-            nonSubmittedRequests.push_back(new GenerativeRequest(reqConfig.id, findModel(models, reqConfig.modelId),
-                                                                 reqConfig.admissionCycle, reqConfig.prompt, reqConfig.scriptedOutput, reqConfig.maxOutputTokens));
+        std::set<std::size_t> requestIds;
+        for (RequestConfig reqConfig : config.requests) {
+            if (reqConfig.admissionCycle < 0) {  // it would never arrive, and serve() would never end
+                throw std::invalid_argument("negative admission cycle of request: " + std::to_string(reqConfig.id));
+            }
+            if (!requestIds.insert(reqConfig.id).second) {  // the GPU keeps the reservations by id
+                throw std::invalid_argument("duplicate request id: " + std::to_string(reqConfig.id));
+            }
+            if (reqConfig.type == RequestType::Generative) {
+                nonSubmittedRequests.push_back(new GenerativeRequest(reqConfig.id, findModel(models, reqConfig.modelId),
+                                                                     reqConfig.admissionCycle, reqConfig.prompt,
+                                                                     reqConfig.scriptedOutput, reqConfig.maxOutputTokens));
+            }
+            else if (reqConfig.type == RequestType::TextEmbedder) {
+                nonSubmittedRequests.push_back(new EmbeddingRequest(reqConfig.id, findModel(models, reqConfig.modelId),
+                                                                    reqConfig.admissionCycle, reqConfig.prompt));
+            }
         }
-        else if (reqConfig.type == RequestType::TextEmbedder) {
-            nonSubmittedRequests.push_back(new EmbeddingRequest(reqConfig.id, findModel(models, reqConfig.modelId),
-                                                                reqConfig.admissionCycle, reqConfig.prompt));
-        }
+        policy = getPolicyByName(config.policy);
+    } catch (...) {
+        clearMemory();
+        throw;  // the same exception again
     }
-    policy = getPolicyByName(config.policy);
 }
 
 Server::Server(const Server &other)
@@ -145,26 +167,30 @@ Server::Server(const Server &other)
       activeRequests(),
       activeGpus(other.activeGpus),
       policy(nullptr) {
-    // TODO: if a new or a clone throws here, the destructor does not run, so free what was already copied
-    for (Model *model : other.models) {
-        models.push_back(new Model(model->getId(), model->getEmbeddingSize()));
-    }
+    // If a new or a clone throws, the destructor does not run, so what was already copied is freed here.
+    try {
+        for (Model *model : other.models) {
+            models.push_back(new Model(model->getId(), model->getEmbeddingSize()));
+        }
 
-    for (Request *req : other.activeRequests) {
-        activeRequests.push_back(req->clone(findModel(models, req->getModel().getId())));
-    }
+        for (Request *req : other.activeRequests) {
+            activeRequests.push_back(req->clone(findModel(models, req->getModel().getId())));
+        }
 
-    for (Request *req : other.nonSubmittedRequests) {
-        nonSubmittedRequests.push_back(req->clone(findModel(models, req->getModel().getId())));
-    }
-    
-    for (Request *req : other.waitingRequests) {
-        waitingRequests.push_back(req->clone(findModel(models, req->getModel().getId())));
-    }
+        for (Request *req : other.nonSubmittedRequests) {
+            nonSubmittedRequests.push_back(req->clone(findModel(models, req->getModel().getId())));
+        }
 
+        for (Request *req : other.waitingRequests) {
+            waitingRequests.push_back(req->clone(findModel(models, req->getModel().getId())));
+        }
 
-    // A moved-from server has no policy, so there is nothing to clone.
-    policy = other.policy != nullptr ? other.policy->clone() : nullptr;
+        // A moved-from server has no policy, so there is nothing to clone.
+        policy = other.policy != nullptr ? other.policy->clone() : nullptr;
+    } catch (...) {
+        clearMemory();
+        throw;
+    }
 }
 
 Server::Server(Server &&other) noexcept
@@ -181,46 +207,10 @@ Server::Server(Server &&other) noexcept
 }
 
 Server &Server::operator=(const Server &other) {
-    // Copied first: it allocates, so it must not happen after the old data is freed.
-    std::vector<GPU> newGpus = other.gpus;
-    std::vector<std::size_t> newActiveGpus = other.activeGpus;
-    std::vector<Model*> newModels = std::vector<Model*>();
-    std::vector<Request *> newActiveRequests = std::vector<Request *>();
-    std::vector<Request *> newWaitingRequests = std::vector<Request *>();
-    std::vector<Request *> newNonSubmittedRequests = std::vector<Request *>();
-
-    // TODO: if a new or a clone throws before clearMemory(), free the copies that were already made
-    for (Model *model : other.models) {
-        newModels.push_back(new Model(model->getId(), model->getEmbeddingSize()));
+    if (this != &other) {
+        Server copy(other);          // may throw; *this is still unchanged
+        *this = std::move(copy);     // the move assignment frees the old data and cannot throw
     }
-
-    for (Request *req : other.activeRequests) {
-        newActiveRequests.push_back(req->clone(findModel(newModels, req->getModel().getId())));
-    }
-
-    for (Request *req : other.nonSubmittedRequests) {
-        newNonSubmittedRequests.push_back(req->clone(findModel(newModels, req->getModel().getId())));
-    }
-
-    for (Request *req : other.waitingRequests) {
-        newWaitingRequests.push_back(req->clone(findModel(newModels, req->getModel().getId())));
-    }
-
-    // A moved-from server has no policy, so there is nothing to clone.
-    SchedulingPolicy* newPolicy = other.policy != nullptr ? other.policy->clone() : nullptr;
-
-    clearMemory();
-    policy = newPolicy;
-    curCycle = other.curCycle;
-
-    gpus = std::move(newGpus);
-    activeGpus = std::move(newActiveGpus);
-    activeRequests = std::move(newActiveRequests);
-    waitingRequests = std::move(newWaitingRequests);
-    nonSubmittedRequests = std::move(newNonSubmittedRequests);
-    models = std::move(newModels);
-
-
     return *this;
 }
 
@@ -385,7 +375,7 @@ SchedulingPolicy *Server::getPolicyByName(std::string name) const {
     else if (name == "longestPrefix") {
         return new LongestPrefixPolicy();
     }
-    // TODO: exception - unknown scheduling policy name
+    throw std::invalid_argument("unknown scheduling policy: " + name);
 }
 
 void Server::clearMemory() {

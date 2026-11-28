@@ -37,7 +37,7 @@ The assignment PDF is at `../Assignment_1_SPL_2026_2027.pdf` (one folder above t
 ## Project layout
 
 - `include/`: `Server.h`, `GPU.h`, `MemoryBlock.h`, `Request.h`, `SchedulingPolicy.h`, `Model.h`, `ServerPrinter.h`, `json.hpp`
-- `src/`: `Main.cpp` (do not touch). **Done:** `Model.cpp` (`generateTokenEmbedding` supplied), `MemoryBlock.cpp`, `Request.cpp`, `GenerativeRequest.cpp`, `EmbeddingRequest.cpp`, `GPU.cpp`, `SchedulingPolicy.cpp`, `ServerPrinter.cpp` (the output lines). **In progress:** `Server.cpp`: every function is written; the exceptions are still `TODO` comments, and two of them leave `-Wreturn-type` warnings.
+- `src/`: `Main.cpp` (do not touch). **Done:** `Model.cpp` (`generateTokenEmbedding` supplied), `MemoryBlock.cpp`, `Request.cpp`, `GenerativeRequest.cpp`, `EmbeddingRequest.cpp`, `GPU.cpp`, `SchedulingPolicy.cpp`, `ServerPrinter.cpp` (the output lines), `Server.cpp`. Bad input and misuse throw standard exceptions; the build has no warnings.
 - `Makefile`: written by the students; builds and links all the current sources; each new `.cpp` file needs its own rule and a place in the link rule.
 - `configs/example1.json`: an example config for testing (not part of the submission).
 - `tests/`: TDD tests (not part of the submission, see `tests/README.md`). No test framework is allowed, so `mini_test.h` is a tiny assert-style runner, and `tests/Makefile` is separate from the root one and links each test against the `.o` files the root Makefile builds in `bin/` (never `Main.o`). Run `make -C tests <name>`, `valgrind_<name>` in the container, or `all_tests`.
@@ -66,7 +66,7 @@ The skeleton did not compile cleanly: a broken include guard in `SchedulingPolic
 2. (done) `Request`, `GenerativeRequest`, `EmbeddingRequest` (virtual destructor, `clone(const Model&)`, reservations, `act()`).
 3. (done) `GPU` (slots, reservations, `allocateBlock`, eviction, prefix cache, `copyMemoryFromOtherGPU`, counters, Rule of 5 with deep copy via `clone()` and refcount restore).
 4. (done) Scheduling policies (ties broken by lower id; do not duplicate the prefix logic).
-5. (in progress: the exceptions are missing) `Server` (`step`, `serve`, admission with GPU selection, Rule of 5, copy/move in the middle of a run).
+5. (done) `Server` (`step`, `serve`, admission with GPU selection, Rule of 5, copy/move in the middle of a run).
 6. Verification: own test configs, valgrind, `make clean && make` with zero warnings, remove debug prints, zip.
 
 ## Key ideas to keep in mind (oral exam topics)

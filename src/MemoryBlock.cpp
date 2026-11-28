@@ -1,3 +1,4 @@
+#include <stdexcept>
 #include "MemoryBlock.h"
 
 MemoryBlock::MemoryBlock(std::size_t size)
@@ -43,12 +44,16 @@ MemoryBlock& MemoryBlock::operator=(MemoryBlock&& other) noexcept {
 }
 
 int MemoryBlock::readFromBlock(std::size_t offset) const {
-    // TODO: exception - offset >= size
+    if (offset >= size) {
+        throw std::out_of_range("MemoryBlock: offset is out of range");
+    }
     return data[offset];
 }
 
 void MemoryBlock::writeToBlock(std::size_t offset, int value) {
-    // TODO: exception - offset >= size
+    if (offset >= size) {
+        throw std::out_of_range("MemoryBlock: offset is out of range");
+    }
     data[offset] = value;
 }
 
@@ -57,7 +62,9 @@ void MemoryBlock::acquire() {
 }
 
 IdleAction MemoryBlock::release() {
-    // TODO: exception - refCount is already 0
+    if (refCount == 0) {
+        throw std::logic_error("MemoryBlock: released without a reference");
+    }
     refCount--;
     return onLastRelease();
 }
