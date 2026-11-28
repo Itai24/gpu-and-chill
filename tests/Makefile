@@ -20,13 +20,14 @@ BIN = ../bin
 VALGRIND = valgrind --leak-check=full --show-reachable=yes --error-exitcode=1
 
 ALL_OBJS = $(BIN)/Request.o $(BIN)/GenerativeRequest.o $(BIN)/EmbeddingRequest.o $(BIN)/Model.o \
-           $(BIN)/MemoryBlock.o $(BIN)/GPU.o $(BIN)/SchedulingPolicy.o $(BIN)/Server.o
+           $(BIN)/MemoryBlock.o $(BIN)/GPU.o $(BIN)/SchedulingPolicy.o $(BIN)/Server.o \
+           $(BIN)/ServerPrinter.o
 
 MEMORY_BLOCK_OBJS = $(BIN)/MemoryBlock.o
 REQUEST_OBJS = $(BIN)/Request.o $(BIN)/GenerativeRequest.o $(BIN)/EmbeddingRequest.o $(BIN)/Model.o
 GPU_OBJS = $(BIN)/GPU.o $(BIN)/MemoryBlock.o $(BIN)/Request.o $(BIN)/GenerativeRequest.o $(BIN)/EmbeddingRequest.o $(BIN)/Model.o
 POLICY_OBJS = $(BIN)/SchedulingPolicy.o $(GPU_OBJS)
-SERVER_OBJS = $(BIN)/Server.o $(POLICY_OBJS)
+SERVER_OBJS = $(BIN)/Server.o $(BIN)/ServerPrinter.o $(POLICY_OBJS)
 
 .PHONY: memory_block request gpu policy server e2e all_tests \
         valgrind_memory_block valgrind_request valgrind_gpu valgrind_policy valgrind_server valgrind_e2e valgrind_all \

@@ -9,7 +9,8 @@ bin/server: bin/Server.o \
             bin/GenerativeRequest.o \
             bin/EmbeddingRequest.o \
             bin/GPU.o \
-            bin/SchedulingPolicy.o
+            bin/SchedulingPolicy.o \
+            bin/ServerPrinter.o
 	g++ -o bin/server bin/Server.o \
 	    bin/Main.o \
 	    bin/Model.o \
@@ -18,7 +19,8 @@ bin/server: bin/Server.o \
 	    bin/GenerativeRequest.o \
 	    bin/EmbeddingRequest.o \
 	    bin/GPU.o \
-	    bin/SchedulingPolicy.o
+	    bin/SchedulingPolicy.o \
+	    bin/ServerPrinter.o
 
 bin/SchedulingPolicy.o: src/SchedulingPolicy.cpp $(HEADERS)
 	g++ -Wall -Weffc++ -std=c++11 -c -Iinclude src/SchedulingPolicy.cpp -o bin/SchedulingPolicy.o
@@ -40,6 +42,9 @@ bin/MemoryBlock.o: src/MemoryBlock.cpp $(HEADERS)
 
 bin/Server.o: src/Server.cpp $(HEADERS)
 	g++ -Wall -Weffc++ -std=c++11 -c -Iinclude src/Server.cpp -o bin/Server.o
+
+bin/ServerPrinter.o: src/ServerPrinter.cpp $(HEADERS)
+	g++ -Wall -Weffc++ -std=c++11 -c -Iinclude src/ServerPrinter.cpp -o bin/ServerPrinter.o
 
 bin/Model.o: src/Model.cpp $(HEADERS)
 	g++ -Wall -Weffc++ -std=c++11 -c -Iinclude src/Model.cpp -o bin/Model.o
