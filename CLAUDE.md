@@ -36,13 +36,13 @@ The assignment PDF is at `../Assignment_1_SPL_2026_2027.pdf` (one folder above t
 
 ## Project layout
 
-- `include/`: `Server.h`, `GPU.h`, `MemoryBlock.h`, `Request.h`, `SchedulingPolicy.h`, `Model.h`, `json.hpp`
-- `src/`: `Main.cpp` (do not touch). **Done:** `Model.cpp` (`generateTokenEmbedding` supplied), `MemoryBlock.cpp`, `Request.cpp`, `GenerativeRequest.cpp`, `EmbeddingRequest.cpp`, `GPU.cpp`. **To do:** `SchedulingPolicy.cpp` and `Server.cpp` (only the supplied `readConfig` exists).
-- `Makefile`: written by the students, **work in progress** (not finished). It will change as classes are added; each new `.cpp` file needs its own rule and a place in the link rule.
+- `include/`: `Server.h`, `GPU.h`, `MemoryBlock.h`, `Request.h`, `SchedulingPolicy.h`, `Model.h`, `ServerPrinter.h`, `json.hpp`
+- `src/`: `Main.cpp` (do not touch). **Done:** `Model.cpp` (`generateTokenEmbedding` supplied), `MemoryBlock.cpp`, `Request.cpp`, `GenerativeRequest.cpp`, `EmbeddingRequest.cpp`, `GPU.cpp`, `SchedulingPolicy.cpp`, `ServerPrinter.cpp` (the output lines). **In progress:** `Server.cpp`: everything but `serve` is written; two `-Wreturn-type` warnings remain where exceptions are still `TODO`.
+- `Makefile`: written by the students; builds and links all the current sources; each new `.cpp` file needs its own rule and a place in the link rule.
 - `configs/example1.json`: an example config for testing (not part of the submission).
 - `tests/`: TDD tests (not part of the submission, see `tests/README.md`). No test framework is allowed, so `mini_test.h` is a tiny assert-style runner, and `tests/Makefile` is separate from the root one and links each test against the `.o` files the root Makefile builds in `bin/` (never `Main.o`). Run `make -C tests <name>`, `valgrind_<name>` in the container, or `all_tests`.
-  - Passing today: `memory_block` (47) and `gpu` (53). `request` (65 tests against a **fake GPU** defined in the test file) is retired since `GPU.h` declares a destructor.
-  - Written before the code they test, so they fail until the students implement it: `policy`, `server` (scenarios, copy/move at every step, random simulations) and `e2e` (19 scenarios in `tests/e2e/`, run on the real `bin/server`).
+  - Passing today: `memory_block` (47), `gpu` (53) and `policy` (31). `request` (65 tests against a **fake GPU** defined in the test file) is retired since `GPU.h` declares a destructor.
+  - Written before the code they test, so they fail until the students implement it: `server` (scenarios, copy/move at every step, random simulations) and `e2e` (19 scenarios in `tests/e2e/`, run on the real `bin/server`) still fail until `serve` is written.
   - The expected outputs in `tests/e2e/*.expected` were derived by hand from the PDF; `tests/e2e/README.md` lists the assumptions. The tests were validated against a throwaway reference solution outside the repo: never write the implementation for the students, and never change a test or an expected output to make it pass without telling them why.
 - `THE PLAN.md`: the detailed step-by-step plan with checkboxes (not part of the submission). Tick a step only when the students say it is done; do not tick boxes or edit the plan on your own.
 - `FLOWCHART.md`: architecture and flow diagrams (Mermaid), kept current (not part of the submission).
@@ -57,7 +57,7 @@ The assignment PDF is at `../Assignment_1_SPL_2026_2027.pdf` (one folder above t
 
 ## Skeleton issues (found and already fixed)
 
-The skeleton did not compile cleanly: a broken include guard in `SchedulingPolicy.h`, undeclared request classes in `GPU.h`, a missing `#include "GPU.h"` in `Model.cpp`, and no virtual destructor in `Request`. All are fixed. Still true: `Server` has no Rule of 5 yet (3 `-Weffc++` warnings until Phase 5), and the policy subclasses are empty.
+The skeleton did not compile cleanly: a broken include guard in `SchedulingPolicy.h`, undeclared request classes in `GPU.h`, a missing `#include "GPU.h"` in `Model.cpp`, and no virtual destructor in `Request`. All are fixed. `Server` now has the Rule of 5 and the policy subclasses are written.
 
 ## Plan the students are following (in order)
 
@@ -65,8 +65,8 @@ The skeleton did not compile cleanly: a broken include guard in `SchedulingPolic
 1. (done) `MemoryBlock`, `KVBlock`, `EmbeddingWorkspace` (raw `int*`, Rule of 5, virtual destructor, `clone()`).
 2. (done) `Request`, `GenerativeRequest`, `EmbeddingRequest` (virtual destructor, `clone(const Model&)`, reservations, `act()`).
 3. (done) `GPU` (slots, reservations, `allocateBlock`, eviction, prefix cache, `copyMemoryFromOtherGPU`, counters, Rule of 5 with deep copy via `clone()` and refcount restore).
-4. Scheduling policies (ties broken by lower id; do not duplicate the prefix logic).
-5. `Server` (`step`, `serve`, admission with GPU selection, Rule of 5, copy/move in the middle of a run).
+4. (done) Scheduling policies (ties broken by lower id; do not duplicate the prefix logic).
+5. (in progress: `serve` is missing) `Server` (`step`, `serve`, admission with GPU selection, Rule of 5, copy/move in the middle of a run).
 6. Verification: own test configs, valgrind, `make clean && make` with zero warnings, remove debug prints, zip.
 
 ## Key ideas to keep in mind (oral exam topics)

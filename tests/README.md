@@ -14,13 +14,12 @@ the thing it checks. Run them inside the dev container (it has `g++` 13 and `val
 | `make -C tests all_tests` | | everything above |
 | `make -C tests valgrind_<name>` | | the same under valgrind: no leak, no invalid read or write (`valgrind_all` for everything) |
 
-**Status on 27/11/2026:** `memory_block` (47/47) and `gpu` (53/53) pass, also under valgrind. `request` is retired. `policy`, `server` and `e2e` fail because the policies and `Server` are not written yet.
+**Status on 29/11/2026:** `memory_block` (47/47), `gpu` (53/53) and `policy` (31/31) pass. `request` is retired. `server` (18/65) and `e2e` (0/19) fail because `Server::serve` is not written yet.
 
 ## Reading a failure
 
 - `No rule to make target bin/X.o`: the source file `src/X.cpp` or its rule in the root `Makefile` does not exist yet.
-- `cannot declare variable ... to be of abstract type`: a class still has pure virtual functions without an override
-  (the three policy classes today).
+- `cannot declare variable ... to be of abstract type`: a class still has pure virtual functions without an override.
 - `CHECK failed` / `CHECK_EQ failed`: a test prints the file and line, and what it expected.
 - A crash (segmentation fault): the last `[ RUN  ]` line says which test it was.
 - For the server tests, an output that differs from the expected one is a good time to trace the scenario by hand

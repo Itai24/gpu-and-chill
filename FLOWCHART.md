@@ -2,17 +2,17 @@
 
 > Not part of the submission (exclude from the zip). Open with a Markdown preview that renders Mermaid (VS Code: Markdown Preview Mermaid support, or GitHub).
 > **Keep this file up to date after every big architecture change** (see CLAUDE.md).
-> Last updated: 2026-11-28, state = Phases 0 to 4 are done: `Model`, the memory blocks, the request classes, `GPU` and the scheduling policies. Still to do: `Server`. Colors: green = implemented, yellow = partly, orange = still to do.
+> Last updated: 2026-11-29, state = Phases 0 to 4 are done. In `Server`, the constructor, destructor, copy and move and the whole of `step()` (arrivals, admission, `act`) are written. Still to do: `serve`, and the two `TODO: exception` places where a function reaches its end without returning. Colors: green = implemented, yellow = partly, orange = still to do.
 
 ## Status and color legend (used in every diagram below)
 
 | Color | Meaning |
 |---|---|
 | Green | Already implemented. Today: `Model`; `MemoryBlock`, `KVBlock`, `EmbeddingWorkspace` (47 tests); `Request`, `GenerativeRequest`, `EmbeddingRequest` (65 tests against a fake GPU, before the real one existed); `GPU` (53 tests); `SchedulingPolicy` and its three subclasses (31 tests). All valgrind clean |
-| Yellow | Partly implemented. Today: `Server` has only the supplied `readConfig`. In the cycle chart (section 2): the step calls a request, GPU or policy function that is written, but the server code around it is not |
+| Yellow | Partly implemented. Today: `Server` (`serve` is empty) |
 | Orange | Still to implement (the students' work) |
 
-Mermaid cannot color single lines of a class box, so each member in the class diagram ends with a dot instead: 🟢 = the code exists (a method has a body, a field is initialized and used), 🟠 = still to do. Every member from the headers is listed, plus the Rule of 5 members (`dtor`, `copyCtor`, `copyAssign`, `moveCtor`, `moveAssign`; these are short names, `~` would break Mermaid). They are written in `MemoryBlock` and `GPU`. In `Server` they are placeholders still to add. The box color summarizes its members.
+Mermaid cannot color single lines of a class box, so each member in the class diagram ends with a dot instead: 🟢 = the code exists (a method has a body, a field is initialized and used), 🟠 = still to do. Every member from the headers is listed, plus the Rule of 5 members (`dtor`, `copyCtor`, `copyAssign`, `moveCtor`, `moveAssign`; these are short names, `~` would break Mermaid). They are written in `MemoryBlock`, `GPU` and `Server`. The box color summarizes its members.
 
 When a class or node is finished and tested, change its color to green (`todo` or `partial` becomes `done` in the diagram) and update the "Last updated" line.
 
@@ -21,21 +21,30 @@ When a class or node is finished and tested, change its color to green (`todo` o
 ```mermaid
 classDiagram
     class Server:::partial {
-        -vector~GPU~ gpus 🟠
-        -vector~Model*~ models 🟠
-        -vector~Request*~ nonSubmittedRequests 🟠
-        -vector~Request*~ waitingRequests 🟠
-        -vector~Request*~ activeRequests 🟠
-        -SchedulingPolicy* policy 🟠
+        -int curCycle 🟢
+        -vector~GPU~ gpus 🟢
+        -vector~Model*~ models 🟢
+        -vector~Request*~ nonSubmittedRequests 🟢
+        -vector~Request*~ waitingRequests 🟢
+        -vector~Request*~ activeRequests 🟢
+        -vector~size_t~ activeGpus 🟢
+        -SchedulingPolicy* policy 🟢
         -readConfig(path) Config 🟢
-        +Server(configPath) 🟠
-        +step() bool 🟠
+        -getPolicyByName(name) SchedulingPolicy* 🟢
+        -clearMemory() 🟢
+        +Server(configPath) 🟢
+        +step() bool 🟢
         +serve() 🟠
-        +dtor() 🟠
-        +copyCtor() 🟠
-        +copyAssign() 🟠
-        +moveCtor() 🟠
-        +moveAssign() 🟠
+        +dtor() 🟢
+        +copyCtor() 🟢
+        +copyAssign() 🟢
+        +moveCtor() 🟢
+        +moveAssign() 🟢
+    }
+    class ServerPrinter:::done {
+        +printRejected(requestId, cycle)$ 🟢
+        +printFinished(requestId, cycle, gpuIndex, output)$ 🟢
+        +printSummary(cycles, cacheHits, evictions)$ 🟢
     }
     class GPU:::done {
         -size_t blocksNum 🟢
@@ -56,6 +65,7 @@ classDiagram
         +availableSlots() size_t 🟢
         +getBlocksForMemory(memory) size_t 🟢
         +getBlockSize() size_t 🟢
+        +getBlocksNum() size_t 🟢
         +reserve(n, request) 🟢
         +unreserve(n, request) 🟢
         +allocateBlock(request) size_t 🟢
@@ -203,6 +213,7 @@ classDiagram
     Server "1" *-- "*" Model : owns (raw pointers)
     Server "1" *-- "*" Request : owns (raw pointers)
     Server "1" *-- "1" SchedulingPolicy : owns
+    Server ..> ServerPrinter : prints through
     GPU "1" *-- "*" MemoryBlock : creates and deletes
     MemoryBlock <|-- KVBlock
     MemoryBlock <|-- EmbeddingWorkspace
@@ -234,29 +245,30 @@ flowchart TD
     C2 -- no --> D
     C3 --> D["policy.choose gives the order of waiting requests"]
     D --> E["For each waiting request in that order"]
-    E --> F{"Some GPU with blocks needed <= availableSlots?"}
-    F -- no --> E
-    F -- yes --> G["Pick the GPU: longest cached prefix, then fewest new blocks, then lowest index"]
+    E --> F{"chooseGpu: some GPU with new blocks + idle cached blocks <= availableSlots?"}
+    F -- "no, stays waiting" --> E
+    F -- yes --> G["Pick the GPU: most cached blocks, then fewest slots to take, then lowest index"]
     G --> H{"Another GPU has a longer cached prefix?"}
-    H -- yes --> I["copyMemoryFromOtherGPU"]
+    H -- yes --> I["copyLongerPrefix: copyMemoryFromOtherGPU"]
     H -- no --> J
     I --> J["request.reserveMemory: acquire cached blocks and reserve the rest"]
-    J --> K["Move request to activeRequests"]
+    J --> K["Move request to activeRequests, its GPU to activeGpus"]
     K --> E
     E -- done --> L["For each active request, in activation order: act"]
     L --> M{"request.finished?"}
     M -- no --> L
-    M -- yes --> N["Print finished line, deallocateMemory, remove from active"]
+    M -- yes --> N["Print finished line, deallocateMemory, delete, remove from activeRequests and activeGpus"]
     N --> L
     L -- done --> O["cycle++"]
     O --> P([return true])
+    Q([serve called]) --> R["Call step until it returns false"]
+    R --> T["Print the summary: cycles, cache hits and evictions of all GPUs"]
 
     classDef done fill:#c8e6c9,stroke:#2e7d32,color:#000
     classDef partial fill:#fff3b0,stroke:#b28900,color:#000
     classDef todo fill:#ffcc99,stroke:#e65100,color:#000
-    class S0 done
-    class C2,D,F,G,H,I,J,L,M,N partial
-    class S1,A,B,Z,C,C3,E,K,O,P todo
+    class S0,S1,A,B,Z,C,C2,C3,D,E,F,G,H,I,J,K,L,M,N,O,P done
+    class Q,R,T todo
 ```
 
 ## 3. Block lifecycle (PDF sections 4.2 and 4.4.3)

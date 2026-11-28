@@ -125,6 +125,10 @@ std::size_t GPU::getBlockSize() const {
     return blockSize;
 }
 
+std::size_t GPU::getBlocksNum() const {
+    return blocksNum;
+}
+
 void GPU::reserve(std::size_t n, const Request& request) {
     // TODO: exception - n > availableSlots() (the unsigned count would wrap around)
     reservations[request.getId()] += n;

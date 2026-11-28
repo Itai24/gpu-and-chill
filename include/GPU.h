@@ -39,6 +39,8 @@ public:
     std::size_t getBlocksForMemory(std::size_t memory) const;
     /** The number of integers in one block. */
     std::size_t getBlockSize() const;
+    /** The total number of slots of this GPU. */
+    std::size_t getBlocksNum() const;
     /** Reserves n slots for the request, to be allocated later. */
     void reserve(std::size_t n, const Request& request);
     /** Gives back up to n reserved slots of the request. */
