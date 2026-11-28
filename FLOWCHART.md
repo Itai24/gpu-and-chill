@@ -2,14 +2,14 @@
 
 > Not part of the submission (exclude from the zip). Open with a Markdown preview that renders Mermaid (VS Code: Markdown Preview Mermaid support, or GitHub).
 > **Keep this file up to date after every big architecture change** (see CLAUDE.md).
-> Last updated: 2026-11-27, state = Phases 0 to 3 are done: `Model`, the memory blocks, the request classes and `GPU`. Still to do: the scheduling policies and `Server`. Colors: green = implemented, yellow = partly, orange = still to do.
+> Last updated: 2026-11-28, state = Phases 0 to 4 are done: `Model`, the memory blocks, the request classes, `GPU` and the scheduling policies. Still to do: `Server`. Colors: green = implemented, yellow = partly, orange = still to do.
 
 ## Status and color legend (used in every diagram below)
 
 | Color | Meaning |
 |---|---|
-| Green | Already implemented. Today: `Model`; `MemoryBlock`, `KVBlock`, `EmbeddingWorkspace` (47 tests); `Request`, `GenerativeRequest`, `EmbeddingRequest` (65 tests against a fake GPU, before the real one existed); `GPU` (53 tests). All valgrind clean |
-| Yellow | Partly implemented. Today: `Server` has only the supplied `readConfig`. In the cycle chart (section 2): the step calls a request or GPU function that is written, but the server code around it is not |
+| Green | Already implemented. Today: `Model`; `MemoryBlock`, `KVBlock`, `EmbeddingWorkspace` (47 tests); `Request`, `GenerativeRequest`, `EmbeddingRequest` (65 tests against a fake GPU, before the real one existed); `GPU` (53 tests); `SchedulingPolicy` and its three subclasses (31 tests). All valgrind clean |
+| Yellow | Partly implemented. Today: `Server` has only the supplied `readConfig`. In the cycle chart (section 2): the step calls a request, GPU or policy function that is written, but the server code around it is not |
 | Orange | Still to implement (the students' work) |
 
 Mermaid cannot color single lines of a class box, so each member in the class diagram ends with a dot instead: 🟢 = the code exists (a method has a body, a field is initialized and used), 🟠 = still to do. Every member from the headers is listed, plus the Rule of 5 members (`dtor`, `copyCtor`, `copyAssign`, `moveCtor`, `moveAssign`; these are short names, `~` would break Mermaid). They are written in `MemoryBlock` and `GPU`. In `Server` they are placeholders still to add. The box color summarizes its members.
@@ -180,23 +180,23 @@ classDiagram
         -mixByte(state, byte) uint64 🟢
         -mixString(state, text) uint64 🟢
     }
-    class SchedulingPolicy:::todo {
+    class SchedulingPolicy:::done {
         <<abstract>>
         +dtor() virtual default 🟢
-        +choose(eligible, gpus) vector~int~ 🟠
-        +clone() SchedulingPolicy* 🟠
+        +choose(eligible, gpus) vector~int~ 🟢
+        +clone() SchedulingPolicy* 🟢
     }
-    class ArrivalOrderPolicy:::todo {
-        +choose(eligible, gpus) vector~int~ 🟠
-        +clone() SchedulingPolicy* 🟠
+    class ArrivalOrderPolicy:::done {
+        +choose(eligible, gpus) vector~int~ 🟢
+        +clone() SchedulingPolicy* 🟢
     }
-    class ShortestJobPolicy:::todo {
-        +choose(eligible, gpus) vector~int~ 🟠
-        +clone() SchedulingPolicy* 🟠
+    class ShortestJobPolicy:::done {
+        +choose(eligible, gpus) vector~int~ 🟢
+        +clone() SchedulingPolicy* 🟢
     }
-    class LongestPrefixPolicy:::todo {
-        +choose(eligible, gpus) vector~int~ 🟠
-        +clone() SchedulingPolicy* 🟠
+    class LongestPrefixPolicy:::done {
+        +choose(eligible, gpus) vector~int~ 🟢
+        +clone() SchedulingPolicy* 🟢
     }
 
     Server "1" *-- "*" GPU : owns by value
@@ -255,8 +255,8 @@ flowchart TD
     classDef partial fill:#fff3b0,stroke:#b28900,color:#000
     classDef todo fill:#ffcc99,stroke:#e65100,color:#000
     class S0 done
-    class C2,F,G,H,I,J,L,M,N partial
-    class S1,A,B,Z,C,C3,D,E,K,O,P todo
+    class C2,D,F,G,H,I,J,L,M,N partial
+    class S1,A,B,Z,C,C3,E,K,O,P todo
 ```
 
 ## 3. Block lifecycle (PDF sections 4.2 and 4.4.3)

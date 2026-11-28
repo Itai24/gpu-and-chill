@@ -109,16 +109,16 @@ Files: `include/GPU.h`, `src/GPU.cpp`. **Done**: `tests/test_gpu.cpp`, 53 of 53 
 
 ## Phase 4: Scheduling policies [4.4.6]
 
-Files: `include/SchedulingPolicy.h`, `src/SchedulingPolicy.cpp`. Tests (already written): `tests/test_policy.cpp`, 31 tests, including the example on the printed pages 14 to 15 and a comparison with a simple sort on 150 random sets of requests. Run: `make -C tests policy`. They do not compile until the three policy classes declare `choose` and `clone` (today they are abstract).
+Files: `include/SchedulingPolicy.h`, `src/SchedulingPolicy.cpp`. **Done**: `tests/test_policy.cpp`, 31 of 31 tests pass, also under valgrind. They include the example on the printed pages 14 to 15 and a comparison with a simple sort on 150 random sets of requests. Run: `make -C tests policy`.
 
-**Before starting:** the GPU is written, so all three policies have what they need. Add a rule for `SchedulingPolicy.o` (with `$(HEADERS)`) and a link entry to the root Makefile.
+**Design chosen (be ready to explain it):** each policy gives every request a score, and one helper, `sortOrder` (in an unnamed namespace in `SchedulingPolicy.cpp`), sorts the indices of `eligible` by the score and then by id, using `std::sort` with a lambda. The scores are the admission cycle, the number of blocks, and the longest cached prefix in tokens over all GPUs. The policies have no fields, so `clone()` is just `new ...Policy(*this)`.
 
-- [ ] **4.1 `ArrivalOrderPolicy`:** lower `admissionCycle` first.
-- [ ] **4.2 `ShortestJobPolicy`:** fewer `getBlocksForMemory(getMaxNeededMemory())` first.
-- [ ] **4.3 `LongestPrefixPolicy`:** larger cached prefix `h` on any GPU right now first; 0 for embedding requests.
-- [ ] All three: ties by the lower `id`; return indices into `eligible` as a permutation; do not change the requests or the GPUs; implement `clone()`.
-- [ ] Share the prefix-matching logic with admission instead of writing it twice.
-- [ ] **Makefile:** a rule and a link entry for `SchedulingPolicy.cpp` in the root Makefile (`tests/Makefile` already has the `policy` rule).
+- [x] **4.1 `ArrivalOrderPolicy`:** lower `admissionCycle` first.
+- [x] **4.2 `ShortestJobPolicy`:** fewer `getBlocksForMemory(getMaxNeededMemory())` first.
+- [x] **4.3 `LongestPrefixPolicy`:** larger cached prefix `h` on any GPU right now first; 0 for embedding requests.
+- [x] All three: ties by the lower `id`; return indices into `eligible` as a permutation; do not change the requests or the GPUs; implement `clone()`.
+- [ ] Share the prefix-matching logic with admission instead of writing it twice. (`LongestPrefixPolicy` uses `GPU::findLongestCachedPrefix`; admission must use the same function. Tick this when the server does.)
+- [x] **Makefile:** a rule and a link entry for `SchedulingPolicy.cpp` in the root Makefile (`tests/Makefile` already has the `policy` rule).
 
 ## Phase 5: Server [4.4.1, 4.1, 4.3]
 
