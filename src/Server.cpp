@@ -115,11 +115,14 @@ Server::Server(string configPath)
         gpus.push_back(GPU(gpuConfig.memoryBytes / config.blockSize, config.blockSize));
     }
 
+    // TODO: exception - two models with the same id (findModel always returns the first one)
     for (ModelConfig modelConfig : config.models) {
         models.push_back(new Model(modelConfig.id, modelConfig.embeddingSize));
     }
 
     // TODO: if anything from here on throws, the destructor does not run, so free what was already allocated
+    // TODO: exception - a negative admission cycle (the request never arrives, so serve() never ends)
+    // TODO: exception - two requests with the same id (the GPU keeps the reservations by id)
     for (RequestConfig reqConfig : config.requests) {
         if (reqConfig.type == RequestType::Generative) {
             nonSubmittedRequests.push_back(new GenerativeRequest(reqConfig.id, findModel(models, reqConfig.modelId),
@@ -142,6 +145,7 @@ Server::Server(const Server &other)
       activeRequests(),
       activeGpus(other.activeGpus),
       policy(nullptr) {
+    // TODO: if a new or a clone throws here, the destructor does not run, so free what was already copied
     for (Model *model : other.models) {
         models.push_back(new Model(model->getId(), model->getEmbeddingSize()));
     }
@@ -185,6 +189,7 @@ Server &Server::operator=(const Server &other) {
     std::vector<Request *> newWaitingRequests = std::vector<Request *>();
     std::vector<Request *> newNonSubmittedRequests = std::vector<Request *>();
 
+    // TODO: if a new or a clone throws before clearMemory(), free the copies that were already made
     for (Model *model : other.models) {
         newModels.push_back(new Model(model->getId(), model->getEmbeddingSize()));
     }
@@ -357,7 +362,17 @@ bool Server::step() {
 }
 
 void Server::serve() {
+    while (step()){}
 
+    std::size_t totalCacheHits = 0;
+    std::size_t totalEvictions = 0;
+    for(const GPU& gpu: gpus){
+        totalCacheHits += gpu.getCacheHits();
+        totalEvictions += gpu.getEvictions();
+    }
+
+    ServerPrinter::printSummary(curCycle, totalCacheHits, totalEvictions);
+    
 }
 
 SchedulingPolicy *Server::getPolicyByName(std::string name) const {

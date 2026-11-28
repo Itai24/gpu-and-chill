@@ -14,7 +14,7 @@ the thing it checks. Run them inside the dev container (it has `g++` 13 and `val
 | `make -C tests all_tests` | | everything above |
 | `make -C tests valgrind_<name>` | | the same under valgrind: no leak, no invalid read or write (`valgrind_all` for everything) |
 
-**Status on 29/11/2026:** `memory_block` (47/47), `gpu` (53/53) and `policy` (31/31) pass. `request` is retired. `server` (18/65) and `e2e` (0/19) fail because `Server::serve` is not written yet.
+**Status on 29/11/2026:** `memory_block` (47/47), `gpu` (53/53), `policy` (31/31), `server` (65/65) and `e2e` (19/19) pass, also under valgrind. `request` is retired.
 
 ## Reading a failure
 

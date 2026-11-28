@@ -16,12 +16,13 @@ GPU::GPU(std::size_t blocksNum, std::size_t blockSize)
       reservations(),
       reservedTotal(0),
       evictions(0),
-      cacheHits(0) {}
+      cacheHits(0) {
+    // TODO: exception - blockSize is 0 (getBlocksForMemory divides by it)
+}
 
 // ---- Rule of 5 -------------------------------------------------------------------------------------------------
 
 GPU::~GPU() {
-    // TODO: exception - blockSize is 0 (getBlocksForMemory divides by it)
     deleteBlocks();
 }
 
