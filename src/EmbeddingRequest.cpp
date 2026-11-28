@@ -92,6 +92,7 @@ void EmbeddingRequest::act(GPU& gpu) {
     //   the token's vector is in block e / blockSize, at offsets (e % blockSize) .. (e % blockSize) + e-1
     std::size_t embeddingSize = _model.getEmbeddingSize();
     std::size_t blockSize = gpu.getBlockSize();
+    // TODO: exception - blockSize is 0, or the workspace blocks are missing from _memoryBlocks
     std::size_t sumBlock = _memoryBlocks[0];
     std::size_t tokenBlock = _memoryBlocks[embeddingSize / blockSize];
     std::size_t tokenOffset = embeddingSize % blockSize;

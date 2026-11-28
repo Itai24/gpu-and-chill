@@ -92,6 +92,7 @@ void GenerativeRequest::act(GPU& gpu) {
     std::size_t tokensPerBlock = gpu.getBlockSize() / _model.getEmbeddingSize();
 
     // A new block is needed when this token is the first one of a block (this uses one reserved block).
+    // TODO: exception - tokensPerBlock is 0 (embedding size bigger than the block size)
     if (pos % tokensPerBlock == 0) {
         std::size_t slotId = gpu.allocateBlock(*this);
         _memoryBlocks.push_back(slotId);

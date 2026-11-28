@@ -43,10 +43,12 @@ MemoryBlock& MemoryBlock::operator=(MemoryBlock&& other) noexcept {
 }
 
 int MemoryBlock::readFromBlock(std::size_t offset) const {
+    // TODO: exception - offset >= size
     return data[offset];
 }
 
 void MemoryBlock::writeToBlock(std::size_t offset, int value) {
+    // TODO: exception - offset >= size
     data[offset] = value;
 }
 
@@ -55,6 +57,7 @@ void MemoryBlock::acquire() {
 }
 
 IdleAction MemoryBlock::release() {
+    // TODO: exception - refCount is already 0
     refCount--;
     return onLastRelease();
 }

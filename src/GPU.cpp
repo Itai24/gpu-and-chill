@@ -21,6 +21,7 @@ GPU::GPU(std::size_t blocksNum, std::size_t blockSize)
 // ---- Rule of 5 -------------------------------------------------------------------------------------------------
 
 GPU::~GPU() {
+    // TODO: exception - blockSize is 0 (getBlocksForMemory divides by it)
     deleteBlocks();
 }
 
@@ -125,6 +126,7 @@ std::size_t GPU::getBlockSize() const {
 }
 
 void GPU::reserve(std::size_t n, const Request& request) {
+    // TODO: exception - n > availableSlots() (the unsigned count would wrap around)
     reservations[request.getId()] += n;
     reservedTotal += n;
 }
@@ -165,12 +167,14 @@ std::size_t GPU::findSlotForNewBlock(const std::vector<bool>& isProtected) const
 }
 
 std::size_t GPU::allocateBlock(const Request& request) {
+    // TODO: exception - no reservation (the requests do not check for NOT_FOUND)
     if (reservations[request.getId()] == 0) {
         return NOT_FOUND;
     }
 
     std::size_t openSlot = findSlotForNewBlock();
 
+    // TODO: exception - openSlot is NOT_FOUND (memory[openSlot] would be out of range)
     if (memory[openSlot] != nullptr) {
         evictBlock(openSlot);   // no empty slot: this is the idle block with the lowest slot
     }
@@ -183,19 +187,23 @@ std::size_t GPU::allocateBlock(const Request& request) {
 }
 
 void GPU::addMemoryBlock(const GenerativeRequest& request, std::size_t slot) {
+    // TODO: exception - slot out of range, or not empty (the old block would leak)
     memory[slot] = new KVBlock(blockSize);
 }
 
 void GPU::addMemoryBlock(const EmbeddingRequest& request, std::size_t slot) {
+    // TODO: exception - slot out of range, or not empty (the old block would leak)
     memory[slot] = new EmbeddingWorkspace(blockSize);
 }
 
 void GPU::acquire(std::size_t slot) {
+    // TODO: exception - slot out of range or empty
     memory[slot]->acquire();
     cacheHits++;
 }
 
 void GPU::release(std::size_t slot) {
+    // TODO: exception - slot out of range or empty
     IdleAction action = memory[slot]->release();
     if (memory[slot]->getRefCount() > 0) {
         return;   // another request still holds the block
@@ -210,6 +218,7 @@ void GPU::release(std::size_t slot) {
 void GPU::copyMemoryFromOtherGPU(const GPU& other, const std::vector<std::size_t>& slots) {
     // The blocks of this chain must not be evicted to make room for each other. The ones that are already here are
     // marked before anything is copied: otherwise copying an earlier block could evict a later one.
+    // TODO: exception - a source slot is out of range or empty in other
     std::vector<bool> isProtected(memory.size(), false);
     for (std::size_t source : slots) {
         std::size_t existing = findSlotWithKey(other.keys[source].modelId, other.keys[source].prefix);
@@ -246,6 +255,7 @@ std::size_t GPU::findSlotWithKey(const std::string& modelId, const std::vector<s
 }
 
 void GPU::assignPrefixToBlock(std::size_t slot, const std::vector<std::string>& prefixTokens, const std::string& modelId) {
+    // TODO: exception - slot out of range or empty
     if (findSlotWithKey(modelId, prefixTokens) != NOT_FOUND) {
         // another block already has this key: only one copy is cached, so this block stays without a key
         return;
@@ -255,10 +265,12 @@ void GPU::assignPrefixToBlock(std::size_t slot, const std::vector<std::string>& 
 }
 
 int GPU::readFromBlock(std::size_t slot, std::size_t offset) const {
+    // TODO: exception - slot out of range or empty
     return memory[slot]->readFromBlock(offset);
 }
 
 void GPU::writeToBlock(std::size_t slot, std::size_t offset, int value) {
+    // TODO: exception - slot out of range or empty
     memory[slot]->writeToBlock(offset, value);
 }
 
@@ -267,6 +279,7 @@ void GPU::writeToBlock(std::size_t slot, std::size_t offset, int value) {
 // place in the chain (found[k] is the slot of the first (k+1)*t tokens), and the chain is then cut at the first gap.
 PrefixMatch GPU::findLongestCachedPrefix(const std::string& modelId, std::size_t embeddingSize,
                                          const std::vector<std::string>& promptTokens) const {
+    // TODO: exception - embeddingSize is 0 or bigger than blockSize (division by 0)
     std::size_t tokensPerBlock = blockSize / embeddingSize;
     std::vector<std::size_t> found(promptTokens.size() / tokensPerBlock, NOT_FOUND);   // NOT_FOUND = missing
 
@@ -298,5 +311,6 @@ std::size_t GPU::getCacheHits() const {
 }
 
 bool GPU::isIdle(std::size_t slot) const {
+    // TODO: exception - slot out of range
     return memory[slot] != nullptr && memory[slot]->getRefCount() == 0;   // an empty slot is not idle
 }
