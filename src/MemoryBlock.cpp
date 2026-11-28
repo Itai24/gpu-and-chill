@@ -14,8 +14,9 @@ MemoryBlock::MemoryBlock(const MemoryBlock& other)
 
 MemoryBlock& MemoryBlock::operator=(const MemoryBlock& other) {
     if (this != &other) {
-        delete[] data;
-        copy(other);
+        int* oldData = data;
+        copy(other);        // if it throws, nothing has changed yet
+        delete[] oldData;
     }
     return *this;
 }
@@ -59,12 +60,13 @@ IdleAction MemoryBlock::release() {
 }
 
 void MemoryBlock::copy(const MemoryBlock& other) {
+    int* newData = new int[other.size];   // the only line that can throw, so it comes first
+    for (std::size_t i = 0; i < other.size; i++) {
+        newData[i] = other.data[i];
+    }
+    data = newData;
     size = other.size;
     refCount = 0;
-    data = new int[size]();
-    for (std::size_t i = 0; i < size; ++i) {
-        data[i] = other.data[i];
-    }
 }
 
 int MemoryBlock::getRefCount() const {
