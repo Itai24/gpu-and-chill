@@ -8,7 +8,8 @@ bin/server: bin/Server.o \
             bin/Request.o \
             bin/GenerativeRequest.o \
             bin/EmbeddingRequest.o \
-            bin/GPU.o
+            bin/GPU.o \
+            bin/SchedulingPolicy.o
 	g++ -o bin/server bin/Server.o \
 	    bin/Main.o \
 	    bin/Model.o \
@@ -16,7 +17,11 @@ bin/server: bin/Server.o \
 	    bin/Request.o \
 	    bin/GenerativeRequest.o \
 	    bin/EmbeddingRequest.o \
-	    bin/GPU.o
+	    bin/GPU.o \
+	    bin/SchedulingPolicy.o
+
+bin/SchedulingPolicy.o: src/SchedulingPolicy.cpp $(HEADERS)
+	g++ -Wall -Weffc++ -std=c++11 -c -Iinclude src/SchedulingPolicy.cpp -o bin/SchedulingPolicy.o
 
 bin/GPU.o: src/GPU.cpp $(HEADERS)
 	g++ -Wall -Weffc++ -std=c++11 -c -Iinclude src/GPU.cpp -o bin/GPU.o
