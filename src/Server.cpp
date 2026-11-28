@@ -7,6 +7,25 @@
 using namespace std;
 using json = nlohmann::json;
 
+
+Server::Server(string configPath) {
+    
+}
+
+Server::~Server() {}
+
+Server::Server(const Server& other) {}
+
+Server& Server::operator=(const Server& other) {
+    return *this;
+}
+
+Server::Server(Server&& other) noexcept {}
+
+Server& Server::operator=(Server&& other) noexcept {
+    return *this;
+}
+
 Config Server::readConfig(string configPath) const{
     std::ifstream input(configPath);
     json config;
@@ -56,3 +75,10 @@ Config Server::readConfig(string configPath) const{
 
     return Config{blockSize, gpuConfigs, modelConfigs, requestConfigs, policy};
 }
+
+bool Server::step() {
+    return false;
+}
+
+void Server::serve() {}
+
