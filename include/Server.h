@@ -3,7 +3,8 @@
 
 #include <vector>
 #include <string>
-
+#include "Request.h"
+#include "GPU.h"
 
 struct GPUConfig{
     std::size_t memoryBytes;
