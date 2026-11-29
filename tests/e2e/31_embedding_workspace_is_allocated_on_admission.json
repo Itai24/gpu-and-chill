@@ -1,0 +1,56 @@
+{
+  "scheduling_policy": "arrivalOrder",
+  "block_size": 4,
+  "gpus": [
+    {
+      "memory_bytes": 16
+    }
+  ],
+  "models": [
+    {
+      "id": "gpt",
+      "embedding_size": 2
+    },
+    {
+      "id": "emb",
+      "embedding_size": 4
+    }
+  ],
+  "requests": [
+    {
+      "id": 1,
+      "type": "generative",
+      "model": "gpt",
+      "cycle": 0,
+      "prompt": "a b"
+    },
+    {
+      "id": 2,
+      "type": "generative",
+      "model": "gpt",
+      "cycle": 0,
+      "prompt": "k l"
+    },
+    {
+      "id": 3,
+      "type": "generative",
+      "model": "gpt",
+      "cycle": 0,
+      "prompt": "m n"
+    },
+    {
+      "id": 10,
+      "type": "text_embedder",
+      "model": "emb",
+      "cycle": 3,
+      "prompt": "hi"
+    },
+    {
+      "id": 11,
+      "type": "generative",
+      "model": "gpt",
+      "cycle": 3,
+      "prompt": "a b c"
+    }
+  ]
+}

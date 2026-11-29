@@ -57,6 +57,7 @@ prompt tokens and a cap of `m` needs `ceil((n + m) / 2)` blocks, and computes on
 | `28_fully_cached_prompt_with_no_work_left` | the whole prompt is cached and there is no output: 2 hits, and the request finishes in the cycle it is admitted |
 | `29_partial_last_block_is_deleted_not_evicted` | the half-full last block is deleted when its request ends, so the next request finds an empty slot: only 1 eviction |
 | `30_cached_chain_stops_at_a_gap` | `a b` was evicted but `a b c d` is still cached: the chain stops at the gap, so 0 hits |
+| `31_embedding_workspace_is_allocated_on_admission` | no empty slot; embedding 10 is admitted before 11 in the same cycle and creates its workspace **on admission** (PDF 4.4.5: `reserveMemory` "reserves and allocates"), evicting `a b`; so 11 finds no cached prefix and computes all 3 tokens |
 
 ## A trace, to show how they were derived: `10_longest_prefix_goes_first`
 
