@@ -2,13 +2,13 @@
 
 > Not part of the submission (exclude from the zip). Open with a Markdown preview that renders Mermaid (VS Code: Markdown Preview Mermaid support, or GitHub).
 > **Keep this file up to date after every big architecture change** (see CLAUDE.md).
-> Last updated: 2026-11-29, state = Phases 0 to 5 are done, including the exceptions. Bad input and misuse of `GPU` and `MemoryBlock` throw standard exceptions. Still to do: the final verification and the zip (Phase 6). Colors: green = implemented, yellow = partly, orange = still to do.
+> Last updated: 2026-11-29, state = all phases (0 to 6) are done: implemented, verified in the course container (no warnings, valgrind clean, 226 tests) and the zip procedure checked. Bad input and misuse of `GPU` and `MemoryBlock` throw standard exceptions. Left: make the zip with your IDs and submit. Colors: green = implemented, yellow = partly, orange = still to do.
 
 ## Status and color legend (used in every diagram below)
 
 | Color | Meaning |
 |---|---|
-| Green | Already implemented. Today: `Model`; `MemoryBlock`, `KVBlock`, `EmbeddingWorkspace` (47 tests); `Request`, `GenerativeRequest`, `EmbeddingRequest` (65 tests against a fake GPU, before the real one existed); `GPU` (53 tests); `SchedulingPolicy` and its three subclasses (31 tests); `Server` (65 tests and 19 end-to-end scenarios) with `ServerPrinter`. All valgrind clean |
+| Green | Already implemented. Today: `Model`; `MemoryBlock`, `KVBlock`, `EmbeddingWorkspace` (47 tests); `Request`, `GenerativeRequest`, `EmbeddingRequest` (65 tests against a fake GPU before the real one existed, since deleted; now tested with the real GPU); `GPU` (53 tests); `SchedulingPolicy` and its three subclasses (31 tests); `Server` (65 tests and 30 end-to-end scenarios) with `ServerPrinter`. All valgrind clean |
 | Yellow | Partly implemented. Today: nothing |
 | Orange | Still to implement (the students' work) |
 

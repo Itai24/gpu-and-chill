@@ -1,7 +1,6 @@
 # Test Makefile. Not part of the submission, and separate from the root Makefile.
 #
 #   make -C tests memory_block          the MemoryBlock tests
-#   make -C tests request               the Request tests (against a fake GPU)
 #   make -C tests gpu                   the GPU tests
 #   make -C tests policy                the scheduling policy tests
 #   make -C tests server                the Server tests (integration, scenarios, copy/move, random simulations)
@@ -24,13 +23,12 @@ ALL_OBJS = $(BIN)/Request.o $(BIN)/GenerativeRequest.o $(BIN)/EmbeddingRequest.o
            $(BIN)/ServerPrinter.o
 
 MEMORY_BLOCK_OBJS = $(BIN)/MemoryBlock.o
-REQUEST_OBJS = $(BIN)/Request.o $(BIN)/GenerativeRequest.o $(BIN)/EmbeddingRequest.o $(BIN)/Model.o
 GPU_OBJS = $(BIN)/GPU.o $(BIN)/MemoryBlock.o $(BIN)/Request.o $(BIN)/GenerativeRequest.o $(BIN)/EmbeddingRequest.o $(BIN)/Model.o
 POLICY_OBJS = $(BIN)/SchedulingPolicy.o $(GPU_OBJS)
 SERVER_OBJS = $(BIN)/Server.o $(BIN)/ServerPrinter.o $(POLICY_OBJS)
 
-.PHONY: memory_block request gpu policy server e2e all_tests \
-        valgrind_memory_block valgrind_request valgrind_gpu valgrind_policy valgrind_server valgrind_e2e valgrind_all \
+.PHONY: memory_block gpu policy server e2e all_tests \
+        valgrind_memory_block valgrind_gpu valgrind_policy valgrind_server valgrind_e2e valgrind_all \
         FORCE
 
 FORCE:
@@ -48,27 +46,6 @@ memory_block: $(BIN)/test_memory_block
 
 valgrind_memory_block: $(BIN)/test_memory_block
 	$(VALGRIND) $(BIN)/test_memory_block
-
-# --- Request, GenerativeRequest, EmbeddingRequest -----------------------------------------------------------
-# The requests call the GPU. test_request.cpp defines a FAKE GPU (that is what -DFAKE_GPU is for), so this test
-# does not link GPU.o. The fake checks the rules of the PDF; the real GPU is tested in test_gpu.cpp.
-# It stops working once GPU.h declares a destructor (Rule of 5): the fake does not define it. That is the planned end of
-# this test: from then on the requests are tested with the real GPU by test_gpu.cpp, test_server.cpp and the end-to-end
-# scenarios, and the targets below only say so. While GPU.cpp is only a skeleton, the test still runs.
-ifeq ($(shell grep -c '~GPU' ../include/GPU.h),0)
-$(BIN)/test_request: test_request.cpp mini_test.h $(REQUEST_OBJS)
-	$(CXX) $(CXXFLAGS) -DFAKE_GPU test_request.cpp $(REQUEST_OBJS) -o $@
-
-request: $(BIN)/test_request
-	$(BIN)/test_request
-
-valgrind_request: $(BIN)/test_request
-	$(VALGRIND) $(BIN)/test_request
-else
-request valgrind_request:
-	@echo "GPU.h declares a destructor: test_request.cpp (it tests the requests against a FAKE GPU) is retired."
-	@echo "The requests are tested with the real GPU by the gpu, server and e2e tests."
-endif
 
 # --- GPU ----------------------------------------------------------------------------------------------------
 $(BIN)/test_gpu: test_gpu.cpp mini_test.h $(GPU_OBJS)
@@ -110,6 +87,6 @@ valgrind_e2e:
 	./run_e2e.sh valgrind
 
 # --- Everything --------------------------------------------------------------------------------------------------
-all_tests: memory_block request gpu policy server e2e
+all_tests: memory_block gpu policy server e2e
 
-valgrind_all: valgrind_memory_block valgrind_request valgrind_gpu valgrind_policy valgrind_server valgrind_e2e
+valgrind_all: valgrind_memory_block valgrind_gpu valgrind_policy valgrind_server valgrind_e2e

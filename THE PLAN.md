@@ -8,7 +8,7 @@
 ## How to work on each step
 
 1. Read the PDF section for it.
-2. Run the matching test (`make -C tests <name>`). It should fail first. The names are `memory_block`, `request`, `gpu`, `policy`, `server` and `e2e` (the real program on `tests/e2e`); `all_tests` runs everything, and `valgrind_<name>` runs one under valgrind inside the container.
+2. Run the matching test (`make -C tests <name>`). It should fail first. The names are `memory_block`, `gpu`, `policy`, `server` and `e2e` (the real program on `tests/e2e`); `all_tests` runs everything, and `valgrind_<name>` runs one under valgrind inside the container.
 3. Write the code. Compile with the exact flags: no warnings.
 4. Run the test under valgrind (inside the dev container). No leaks, no invalid reads or writes.
 5. Be able to explain, in your own words, every line and every "Keep in mind" question for the step.
@@ -58,7 +58,7 @@ Files: `include/MemoryBlock.h`, `src/MemoryBlock.cpp`. Tests: `tests/test_memory
 
 ## Phase 2: Requests [4.4.5]
 
-Files: `include/Request.h`, `src/Request.cpp` (and optionally `GenerativeRequest.cpp`, `EmbeddingRequest.cpp`). Tests: `tests/test_request.cpp` (written). **Done**: 65 of 65 tests pass against a fake GPU, also under valgrind.
+Files: `include/Request.h`, `src/Request.cpp` (and optionally `GenerativeRequest.cpp`, `EmbeddingRequest.cpp`). Tests: `tests/test_request.cpp` (written). **Done**: 65 of 65 tests passed against a fake GPU, also under valgrind. (`test_request.cpp` was deleted on 29/11/2026: it could not run once the real GPU existed.)
 
 Formulas (n = prompt tokens, m = `maxOutputTokens`, e = embedding size, B = block size, t = B/e tokens per block):
 
@@ -117,42 +117,44 @@ Files: `include/SchedulingPolicy.h`, `src/SchedulingPolicy.cpp`. **Done**: `test
 - [x] **4.2 `ShortestJobPolicy`:** fewer `getBlocksForMemory(getMaxNeededMemory())` first.
 - [x] **4.3 `LongestPrefixPolicy`:** larger cached prefix `h` on any GPU right now first; 0 for embedding requests.
 - [x] All three: ties by the lower `id`; return indices into `eligible` as a permutation; do not change the requests or the GPUs; implement `clone()`.
-- [ ] Share the prefix-matching logic with admission instead of writing it twice. (`LongestPrefixPolicy` uses `GPU::findLongestCachedPrefix`; admission must use the same function. Tick this when the server does.)
+- [x] Share the prefix-matching logic with admission instead of writing it twice. (`LongestPrefixPolicy` and the server's admission, `chooseGpu` and `copyLongerPrefix`, all use `GPU::findLongestCachedPrefix`.)
 - [x] **Makefile:** a rule and a link entry for `SchedulingPolicy.cpp` in the root Makefile (`tests/Makefile` already has the `policy` rule).
 
 ## Phase 5: Server [4.4.1, 4.1, 4.3]
 
-Files: `include/Server.h`, `src/Server.cpp` (`readConfig` is supplied). Tests (already written): `tests/test_server.cpp` (65 tests: scenarios, copy and move at every step, random simulations) and 19 end-to-end scenarios in `tests/e2e/` that run on the real `bin/server`. Run: `make -C tests server`, `make -C tests e2e`, and the `valgrind_` versions in the container. Read `tests/e2e/README.md` first: it lists the assumptions about the output that the PDF does not state in words.
+Files: `include/Server.h`, `src/Server.cpp` (`readConfig` is supplied), `include/ServerPrinter.h`, `src/ServerPrinter.cpp` (the output lines). **Done**: 65 of 65 server tests and every end-to-end scenario pass, also under valgrind. Tests: `tests/test_server.cpp` (65 tests: scenarios, copy and move at every step, random simulations) and 19 end-to-end scenarios in `tests/e2e/` that run on the real `bin/server`. Run: `make -C tests server`, `make -C tests e2e`, and the `valgrind_` versions in the container. Read `tests/e2e/README.md` first: it lists the assumptions about the output that the PDF does not state in words.
 
 The `GPU` already has what the server needs from it: `getEvictions()` and `getCacheHits()` (the summary sums them over the GPUs) and `isIdle(slot)` (admission counts the idle blocks of a cached prefix).
 
-- [ ] **5.1 Constructor.** Build from `Config`: GPUs (`memoryBytes / blockSize` slots each), models, requests (create the right type per `RequestType`), the policy from its name (`arrivalOrder`, `shortestJob`, `longestPrefix`). Everything starts in `nonSubmittedRequests`.
-- [ ] **5.2 Destructor.** Delete the policy, the models and every request in the three vectors.
-- [ ] **5.3 `step()`.** Return `false` and do nothing if no request is pending, waiting or active. Otherwise one cycle, in this order:
+- [x] **5.1 Constructor.** Build from `Config`: GPUs (`memoryBytes / blockSize` slots each), models, requests (create the right type per `RequestType`), the policy from its name (`arrivalOrder`, `shortestJob`, `longestPrefix`). Everything starts in `nonSubmittedRequests`.
+- [x] **5.2 Destructor.** Delete the policy, the models and every request in the three vectors.
+- [x] **5.3 `step()`.** Return `false` and do nothing if no request is pending, waiting or active. Otherwise one cycle, in this order:
   1. Requests with `admissionCycle == cycle` arrive. One that can never fit (`getBlocksForMemory(getMaxNeededMemory())` above `blocksNum`, the same on every GPU) is rejected on arrival: print `rejected <id> cycle=<c>`, delete it, and it never enters `waitingRequests`. The others move to `waitingRequests`.
   2. The policy orders the waiting requests.
   3. For each, in that order: find the GPUs where `getBlocksForMemory(getNeededMemory(gpu))` plus the idle blocks of its cached prefix is at most `availableSlots()`. Choose the GPU with the most cached prefix blocks, then the fewest blocks needed, then the lowest index. If another GPU has a longer cached prefix of the same model, copy it first (longest wins, lowest index on ties). Then `reserveMemory`, move it to `activeRequests`. A request that does not fit stays waiting; keep examining the next ones.
   4. Call `act()` once for every active request, in activation order (requests admitted in this cycle included). A finished one prints `finished <id> cycle=<c> gpu=<g>: <output>`, releases its memory, and leaves `activeRequests`. Memory released here is available for admission only in the **next** cycle.
   5. Advance the cycle.
-- [ ] **5.4 `serve()`.** Loop on `step()`, then print `summary: cycles=<n> cache_hits=<h> evictions=<e>`.
-- [ ] **5.5 Rule of 5 for `Server`.**
+- [x] **5.4 `serve()`.** Loop on `step()`, then print `summary: cycles=<n> cache_hits=<h> evictions=<e>`.
+- [x] **5.5 Rule of 5 for `Server`.**
   - The skeleton has nowhere to store which GPU each active request runs on, so you need a new private field for it (for example in the server). Both `act()` and the `finished` line need it, and so does the copy.
   - Copy: deep. Copy the GPUs with their blocks, the models, the cycle and the GPU index of each active request, clone the policy, clone every request with `clone(const Model&)` using the **copy's** model with the same id. The copy and the original must then run independently and print the same output, even when copied in the middle of a run.
   - Move: steal everything; the moved-from server has no GPUs, models, requests or policy, cycle 0, is safe to destroy, and `serve()` on it prints only `summary: cycles=0 cache_hits=0 evictions=0`.
   - Questions: who owns each object? what exactly is shared between a server and its copy?
-- [ ] Decide (read the PDF and the forum): how the `cycles` number in the summary is counted.
-- [ ] **Makefile:** `Server.cpp` and `Model.cpp` already have rules, and `tests/Makefile` has the `server` and `e2e` rules.
+- [x] Decide (read the PDF and the forum): how the `cycles` number in the summary is counted. **Decided:** the number of cycles that were run (the last event is in cycle `cycles - 1`); a moved-from server and a run with no requests print `cycles=0`.
+- [x] **Makefile:** `Server.cpp` and `Model.cpp` already have rules, and `tests/Makefile` has the `server` and `e2e` rules.
 
 ## Phase 6: Verification and submission
 
-- [ ] **Final Makefile check:** every `.cpp` in `src/` has a compile rule and is in the link rule, nothing else is compiled, the flags are exactly as required, and `make clean && make` works from scratch (including from a fresh clone, where `bin/` must exist).
-- [ ] Own configs in `configs/` that you can trace by hand: one per policy, rejection, eviction, a prefix copy between GPUs, embedding and generative together. (`tests/e2e/` already has 19 hand-traced scenarios to compare with.)
-- [ ] Tests that copy and move a `Server` in the middle of a run (call `step()` directly) and compare the output of the copy with the original. (Written in `tests/test_server.cpp`; tick when they pass.)
-- [ ] `valgrind --leak-check=full --show-reachable=yes ./bin/server <config>` on every config: `All heap blocks were freed` and `ERROR SUMMARY: 0 errors`.
-- [ ] `make clean && make`: no warnings, no errors, in the dev container.
-- [ ] No debug prints (or only inside `#ifdef DEBUG`). Output has only the lines the PDF defines.
-- [ ] `src/Main.cpp`, `include/json.hpp` and the supplied functions are unchanged (`git diff` against the skeleton commit `eff8af7`).
-- [ ] Zip as `ID1_ID2.zip` with only `bin/` (empty), `include/` (`*.h` and `json.hpp`), `src/`, `Makefile`, optional `README.md`. **Leave out** `CLAUDE.md`, `FLOWCHART.md`, `THE PLAN.md`, `tests/`, `configs/`, `.git`, `.gitignore`, `.devcontainer`. Run `make clean` first.
+**Verified on 29/11/2026** in the course image (`ghcr.io/bguspl/student-env`, g++ 13.3). Only the zip with your real IDs and the Moodle submission are left, and only you can do them.
+
+- [x] **Final Makefile check:** every `.cpp` in `src/` has a compile rule and is in the link rule, nothing else is compiled, the flags are exactly as required, and `make clean && make` works from scratch (including from a fresh clone, where `bin/` must exist). All 10 sources are there. Git cannot store an empty folder, so a fresh clone needs `mkdir -p bin` first; the zip includes the empty `bin/`.
+- [x] Own configs that you can trace by hand: one per policy, rejection, eviction, a prefix copy between GPUs, embedding and generative together. These are the 30 hand-traced scenarios in `tests/e2e/` (19 first, plus 11 edge cases, 20 to 30: output cut, empty output, tokenizer, exact fit, embedding shapes, finish order, ties, a fully cached prompt, the partial last block, a gap in the cache chain), and `configs/example1.json`.
+- [x] Tests that copy and move a `Server` in the middle of a run (call `step()` directly) and compare the output of the copy with the original. (In `tests/test_server.cpp`; they pass, also under valgrind.)
+- [x] `valgrind --leak-check=full --show-reachable=yes ./bin/server <config>` on every config: `All heap blocks were freed` and `ERROR SUMMARY: 0 errors`. (`make -C tests valgrind_all`: 226 tests, all clean.)
+- [x] `make clean && make`: no warnings, no errors, in the dev container.
+- [x] No debug prints (or only inside `#ifdef DEBUG`). Output has only the lines the PDF defines. (All output goes through `ServerPrinter`; `Main.cpp` prints only its usage message, to `cerr`.)
+- [x] `src/Main.cpp`, `include/json.hpp` and the supplied functions are unchanged (`git diff` against the skeleton commit `eff8af7`). Also `readConfig`, `generateTokenEmbedding`, `mixByte`, `mixString` and `.devcontainer/`. `Server.h` includes `Request.h` and `GPU.h` again, as in the skeleton.
+- [ ] Zip as `ID1_ID2.zip` (run the command in `README.md` on the `submission` branch, with your IDs). **The procedure is checked:** a test zip held exactly the files below, built from scratch with 0 warnings, ran clean under valgrind, and `make clean` left `bin/` empty. It should contain only `bin/` (empty), `include/` (`*.h` and `json.hpp`), `src/`, `Makefile`, optional `README.md`. **Leave out** `CLAUDE.md`, `FLOWCHART.md`, `THE PLAN.md`, `tests/`, `configs/`, `.git`, `.gitignore`, `.devcontainer`. Run `make clean` first.
 - [ ] Submit on Moodle before **26/11/2026** (only in pairs, no email).
 
 ## Oral exam preparation [5.1]
@@ -167,14 +169,14 @@ Both partners must be able to do all of this on their own:
 
 ## Open questions to settle
 
-- How is `cycles` counted in the summary line? (PDF 4.3) The tests assume it is the number of cycles that were run (see `tests/e2e/README.md`). Confirm with the staff.
-- Which classes really need the Rule of 5? `MemoryBlock` and `GPU` have it, the requests do not need it. `Server` is still to do.
+- How is `cycles` counted in the summary line? (PDF 4.3) **Decided:** the number of cycles that were run (see `tests/e2e/README.md`). The PDF has no full example, so confirm on the forum if you can.
+- Which classes really need the Rule of 5? **Settled:** `MemoryBlock`, `GPU` and `Server` own resources and have it; the requests and the policies own nothing and do not need it.
 
 ## Choices already made (be ready to explain them, and check them with the staff if unsure)
 
 - The tokenizer drops a word that becomes empty after removing symbols, and also splits on tabs and newlines.
 - `MemoryBlock::release()` returns `onLastRelease()` every time; the GPU must act on it only when the count reaches 0.
 - A request with an empty prompt: an embedding request prints `embeddingSize` zeros.
-- `GPU::allocateBlock` for a request without a reservation returns the private `NOT_FOUND`. The requests only allocate what they reserved, so they do not check for it.
+- `GPU::allocateBlock` for a request without a reservation throws `std::logic_error` (and so does finding no empty or idle slot, which the reservation rules make impossible).
 - `GPU::unreserve` of more than was reserved removes only what was reserved.
-- The GPU does not check that slot numbers and offsets are in range: its callers pass slots that it gave them.
+- The GPU checks slot numbers (`std::out_of_range` for a slot that is out of range or empty) and `MemoryBlock` checks offsets. Bad configuration input throws `std::invalid_argument`.

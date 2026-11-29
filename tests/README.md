@@ -6,15 +6,14 @@ the thing it checks. Run them inside the dev container (it has `g++` 13 and `val
 | Command | Tests | What it covers |
 |---|---|---|
 | `make -C tests memory_block` | 47 | `MemoryBlock`, `KVBlock`, `EmbeddingWorkspace`: Rule of 5, clone, reference counts |
-| `make -C tests request` | 65 | `Request`, `GenerativeRequest`, `EmbeddingRequest`, against a **fake GPU** (retired: `GPU.h` declares a destructor now) |
 | `make -C tests gpu` | 53 | `GPU`: slots, reservations, allocation, eviction, the prefix cache, copying memory between GPUs, copy/move |
 | `make -C tests policy` | 31 | the three scheduling policies, the example of the PDF, a comparison with a simple sort on random sets |
 | `make -C tests server` | 65 | `Server`: `step`/`serve`, the 19 scenarios, copy and move at every step, random simulations with invariants |
-| `make -C tests e2e` | 19 | the real `bin/server` on `tests/e2e/*.json`, output compared with `*.expected` |
+| `make -C tests e2e` | 30 | the real `bin/server` on `tests/e2e/*.json`, output compared with `*.expected` |
 | `make -C tests all_tests` | | everything above |
 | `make -C tests valgrind_<name>` | | the same under valgrind: no leak, no invalid read or write (`valgrind_all` for everything) |
 
-**Status on 29/11/2026:** `memory_block` (47/47), `gpu` (53/53), `policy` (31/31), `server` (65/65) and `e2e` (19/19) pass, also under valgrind. `request` is retired.
+**Status on 29/11/2026:** `memory_block` (47/47), `gpu` (53/53), `policy` (31/31), `server` (65/65) and `e2e` (30/30) pass, also under valgrind (226 tests). The old fake-GPU test of the requests (`test_request.cpp`) was deleted: the requests are tested with the real GPU by `gpu`, `server` and `e2e`.
 
 ## Reading a failure
 

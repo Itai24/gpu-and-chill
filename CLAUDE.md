@@ -41,7 +41,7 @@ The assignment PDF is at `../Assignment_1_SPL_2026_2027.pdf` (one folder above t
 - `Makefile`: written by the students; builds and links all the current sources; each new `.cpp` file needs its own rule and a place in the link rule.
 - `configs/example1.json`: an example config for testing (not part of the submission).
 - `tests/`: TDD tests (not part of the submission, see `tests/README.md`). No test framework is allowed, so `mini_test.h` is a tiny assert-style runner, and `tests/Makefile` is separate from the root one and links each test against the `.o` files the root Makefile builds in `bin/` (never `Main.o`). Run `make -C tests <name>`, `valgrind_<name>` in the container, or `all_tests`.
-  - Passing today: `memory_block` (47), `gpu` (53), `policy` (31), `server` (65) and `e2e` (19 scenarios in `tests/e2e/`, run on the real `bin/server`). `request` (65 tests against a **fake GPU** defined in the test file) is retired since `GPU.h` declares a destructor.
+  - Passing today: `memory_block` (47), `gpu` (53), `policy` (31), `server` (65) and `e2e` (30 scenarios in `tests/e2e/`, run on the real `bin/server`): 226 tests. The old fake-GPU test of the requests (`test_request.cpp`) was deleted; the requests are tested with the real GPU by `gpu`, `server` and `e2e`.
   - The tests were written before the code they test (TDD).
   - The expected outputs in `tests/e2e/*.expected` were derived by hand from the PDF; `tests/e2e/README.md` lists the assumptions. The tests were validated against a throwaway reference solution outside the repo: never write the implementation for the students, and never change a test or an expected output to make it pass without telling them why.
 - `THE PLAN.md`: the detailed step-by-step plan with checkboxes (not part of the submission). Tick a step only when the students say it is done; do not tick boxes or edit the plan on your own.
@@ -53,7 +53,7 @@ The assignment PDF is at `../Assignment_1_SPL_2026_2027.pdf` (one folder above t
 - Develop and test in the course **dev container** (image `ghcr.io/bguspl/student-env:latest`, g++, make, valgrind, gdb), by opening the **`spl-data-center/` folder itself** in VS Code and choosing *Dev Containers: Reopen in Container*. Opening the parent `SPL/` folder gives an "add configuration files" prompt because `.devcontainer` is not at its root.
 - The grader uses the Linux environment. On macOS the filesystem ignores case, so be careful that the file is named exactly `Makefile`.
 - Do not install extra packages or change the dev container.
-- Git: the skeleton was cloned from `https://github.com/bguspl/spl27-ass1-students`; its commit `Assignment 1 skeleton` is on `main`. `origin` is now the students' own repo, `https://github.com/Itai24/gpu-and-chill` (it must be **private**). `dev` holds all the finished work; `memory-block` (Phase 1) and `phase2-request` (Phase 2) are already merged into it.
+- Git: the skeleton was cloned from `https://github.com/bguspl/spl27-ass1-students`; its commit `Assignment 1 skeleton` is on `main`. `origin` is now the students' own repo, `https://github.com/Itai24/gpu-and-chill` (it must be **private**). `dev` holds all the finished work; `memory-block` (Phase 1) and `phase2-request` (Phase 2) are already merged into it. `submission` (also on GitHub) is `dev` cut down to the zip's files, plus a `README.md` with the zip command; a code fix on `dev` must be cherry-picked onto it.
 
 ## Skeleton issues (found and already fixed)
 
@@ -67,7 +67,7 @@ The skeleton did not compile cleanly: a broken include guard in `SchedulingPolic
 3. (done) `GPU` (slots, reservations, `allocateBlock`, eviction, prefix cache, `copyMemoryFromOtherGPU`, counters, Rule of 5 with deep copy via `clone()` and refcount restore).
 4. (done) Scheduling policies (ties broken by lower id; do not duplicate the prefix logic).
 5. (done) `Server` (`step`, `serve`, admission with GPU selection, Rule of 5, copy/move in the middle of a run).
-6. Verification: own test configs, valgrind, `make clean && make` with zero warnings, remove debug prints, zip.
+6. (done, 29/11/2026) Verification: own test configs (30 e2e scenarios), valgrind clean, `make clean && make` with zero warnings, no debug prints, protected files unchanged, the zip procedure checked. Left for the students: make the zip with their IDs and submit on Moodle.
 
 ## Key ideas to keep in mind (oral exam topics)
 
