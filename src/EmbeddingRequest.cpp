@@ -43,9 +43,9 @@ Request* EmbeddingRequest::clone(const Model& model) const {
     return new EmbeddingRequest(*this, model);
 }
 
-// No cached prefix to acquire. As the PDF says, an embedding request reserves AND allocates its workspace on
-// admission: the blocks are created now, so an idle block evicted for them is gone before the next request in this
-// cycle is examined. The blocks start as zeros, so the running sum starts at zero.
+// Nothing cached to acquire. The PDF says an embedding request reserves AND allocates its workspace on admission,
+// so a block evicted for it is gone before the next request of this cycle is examined. New blocks are all zeros, so
+// the running sum starts at 0.
 void EmbeddingRequest::reserveMemory(GPU& gpu) {
     std::size_t blocksNeeded = gpu.getBlocksForMemory(getNeededMemory(gpu));
     if (blocksNeeded > 0) {
@@ -62,8 +62,7 @@ void EmbeddingRequest::reserveMemory(GPU& gpu) {
 std::string EmbeddingRequest::getOutput() const {
     std::vector<int> values = _result;
     if (values.empty()) {
-        // An empty prompt never calls act(), so there is no result: the sum of nothing is zero,
-        // so the embedding is embeddingSize zeros (and there is no division by the token count 0).
+        // An empty prompt has no token to add: its embedding is embeddingSize zeros (and nothing is divided by 0).
         values.assign(_model.getEmbeddingSize(), 0);
     }
 
@@ -83,12 +82,9 @@ void EmbeddingRequest::act(GPU& gpu) {
         return;
     }
 
-    // The workspace blocks were created by reserveMemory().
-    // The workspace is 2 * embeddingSize integers: the running sum at flat positions 0 .. e-1 and the vector of the
-    // current token at e .. 2e-1. position k is in workspace block k / blockSize at offset k % blockSize.
-    // Because embeddingSize divides blockSize, a whole vector is always inside one block:
-    //   the sum is in the first block, at offsets 0 .. e-1
-    //   the token's vector is in block e / blockSize, at offsets (e % blockSize) .. (e % blockSize) + e-1
+    // The workspace (created by reserveMemory) holds 2e integers: the running sum at positions 0 .. e-1, the current
+    // token's vector at e .. 2e-1. Position k is in block k / blockSize at offset k % blockSize, and since e divides
+    // blockSize each vector lies inside one block.
     std::size_t embeddingSize = _model.getEmbeddingSize();
     std::size_t blockSize = gpu.getBlockSize();
     std::size_t sumBlock = _memoryBlocks[0];
@@ -106,8 +102,8 @@ void EmbeddingRequest::act(GPU& gpu) {
     }
     _processed++;
 
-    // After the last token the result is the mean: the sum divided (integer division) by the number of tokens.
-    // The sum can be negative, so divide by an int: dividing by a size_t would turn the sum into an unsigned number.
+    // After the last token, keep the mean (integer division). Divide by an int: a size_t would make a negative sum
+    // unsigned.
     if (finished()) {
         int tokensCount = static_cast<int>(_processed);
         _result.clear();

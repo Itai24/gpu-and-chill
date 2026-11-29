@@ -9,8 +9,7 @@ GenerativeRequest::GenerativeRequest(int id, const Model& model, int admissionCy
       _maxOutputTokens(maxOutputTokens),
       _scriptedTokens(model.tokenizer(scriptedOutput)),
       _prefix() {
-    // The whole scripted output is tokenized and then cut to the cap. Stopping early would need a second tokenizer in
-    // Model, which only pays off when the scripted output is much longer than maxOutputTokens.
+    // Only the first maxOutputTokens tokens are ever generated.
     if (_scriptedTokens.size() > maxOutputTokens) {
         _scriptedTokens.resize(maxOutputTokens);
     }
