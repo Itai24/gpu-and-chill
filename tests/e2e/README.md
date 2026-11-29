@@ -46,6 +46,17 @@ prompt tokens and a cap of `m` needs `ceil((n + m) / 2)` blocks, and computes on
 | `17_the_gpu_with_the_most_cached_blocks_wins` | GPU choice rule 1: the GPU with the most cached blocks of the prefix wins, even though GPU 0 has room |
 | `18_with_equal_cache_the_gpu_that_needs_fewer_blocks_wins` | GPU choice rule 2: equal cached prefix on both GPUs, but on GPU 1 the cached blocks are shared with an active request, so it needs fewer new slots |
 | `19_evictions_on_a_gpu_other_than_the_first_are_counted` | the evictions happen on GPU 1 while GPU 0 is busy: the summary adds up the evictions of **every** GPU |
+| `20_output_cut_to_max_and_shorter_than_max` | a scripted output longer than `max_output_tokens` is cut (`x y z w`, max 2 → `x y`); a shorter one ends early and gives back its unused reservation |
+| `21_no_output_tokens` | no `scripted_output` / `max_output_tokens` 0: only the prompt is computed, the output is empty (the line ends in `: `) |
+| `22_tokenizer_punctuation_and_case` | `--` and `...` disappear, `there's` → `theres`; `Hello, WORLD` hits the cache of `Hello WORLD`, but `hello world` does not (case matters): 1 hit |
+| `23_exact_fit_and_slots_rounded_down` | 14 bytes / block 4 = 3 slots; a 3-block request fits exactly on GPU 1 (not rejected), a 4-block one is rejected |
+| `24_embedding_shapes_and_mean` | `embedding_size` = block size (2 blocks) and < block size (1 block); `cat cat!` gives the same mean as `cat`; models give different vectors |
+| `25_embedding_rejected_and_waiting` | an embedding that needs 2 blocks on a 1-slot GPU is rejected even with a short prompt; another waits for the slot and evicts the idle KV block |
+| `26_same_cycle_finish_in_activation_order` | `shortestJob` admits 5 before 1; both finish in cycle 4, and the lines follow activation order, not the id |
+| `27_arrival_ties_by_id_not_file_order` | id 7 is listed before id 3 with the same cycle: 3 goes first; 7 (cycle 0) still goes before 5 (cycle 1) |
+| `28_fully_cached_prompt_with_no_work_left` | the whole prompt is cached and there is no output: 2 hits, and the request finishes in the cycle it is admitted |
+| `29_partial_last_block_is_deleted_not_evicted` | the half-full last block is deleted when its request ends, so the next request finds an empty slot: only 1 eviction |
+| `30_cached_chain_stops_at_a_gap` | `a b` was evicted but `a b c d` is still cached: the chain stops at the gap, so 0 hits |
 
 ## A trace, to show how they were derived: `10_longest_prefix_goes_first`
 

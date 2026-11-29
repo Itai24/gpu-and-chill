@@ -1,0 +1,35 @@
+{
+  "scheduling_policy": "shortestJob",
+  "block_size": 4,
+  "gpus": [
+    {
+      "memory_bytes": 32
+    }
+  ],
+  "models": [
+    {
+      "id": "gpt",
+      "embedding_size": 2
+    }
+  ],
+  "requests": [
+    {
+      "id": 1,
+      "type": "generative",
+      "model": "gpt",
+      "cycle": 0,
+      "prompt": "p q r s",
+      "scripted_output": "x",
+      "max_output_tokens": 5
+    },
+    {
+      "id": 5,
+      "type": "generative",
+      "model": "gpt",
+      "cycle": 0,
+      "prompt": "k l m n",
+      "scripted_output": "y",
+      "max_output_tokens": 1
+    }
+  ]
+}
