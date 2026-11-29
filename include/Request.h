@@ -119,7 +119,7 @@ public:
     void allocateOneBlock(GPU& gpu, std::size_t slot) const override;
     /** A new copy of this EmbeddingRequest that refers to the given model. */
     Request* clone(const Model& model) const override;
-    /** Reserves the workspace blocks. */
+    /** Reserves the workspace blocks and creates them right away (on admission, as the PDF says). */
     void reserveMemory(GPU& gpu) override;
     /** Adds the next token's vector to the sum. After the last token, divides to get the mean. */
     void act(GPU& gpu) override;

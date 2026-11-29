@@ -43,13 +43,20 @@ Request* EmbeddingRequest::clone(const Model& model) const {
     return new EmbeddingRequest(*this, model);
 }
 
-// No cached prefix to acquire: only reserve the blocks of the workspace.
+// No cached prefix to acquire. As the PDF says, an embedding request reserves AND allocates its workspace on
+// admission: the blocks are created now, so an idle block evicted for them is gone before the next request in this
+// cycle is examined. The blocks start as zeros, so the running sum starts at zero.
 void EmbeddingRequest::reserveMemory(GPU& gpu) {
-    std::size_t blocksStillNeeded = gpu.getBlocksForMemory(getNeededMemory(gpu));
-    if (blocksStillNeeded > 0) {
-        gpu.reserve(blocksStillNeeded, *this);
+    std::size_t blocksNeeded = gpu.getBlocksForMemory(getNeededMemory(gpu));
+    if (blocksNeeded > 0) {
+        gpu.reserve(blocksNeeded, *this);
     }
-    _currentReservedBlocks = blocksStillNeeded;
+    _currentReservedBlocks = blocksNeeded;
+    while (_currentReservedBlocks > 0) {
+        std::size_t slot = gpu.allocateBlock(*this);
+        _memoryBlocks.push_back(slot);
+        _currentReservedBlocks--;
+    }
 }
 
 std::string EmbeddingRequest::getOutput() const {
@@ -76,15 +83,7 @@ void EmbeddingRequest::act(GPU& gpu) {
         return;
     }
 
-    // Create the workspace blocks that are still reserved and not created yet. On the first call this creates all
-    // of them; on later calls (also after a copy of the server) nothing is left to create. The blocks start as
-    // zeros, so the running sum starts at zero.
-    while (_currentReservedBlocks > 0) {
-        std::size_t slot = gpu.allocateBlock(*this);
-        _memoryBlocks.push_back(slot);
-        _currentReservedBlocks--;
-    }
-
+    // The workspace blocks were created by reserveMemory().
     // The workspace is 2 * embeddingSize integers: the running sum at flat positions 0 .. e-1 and the vector of the
     // current token at e .. 2e-1. position k is in workspace block k / blockSize at offset k % blockSize.
     // Because embeddingSize divides blockSize, a whole vector is always inside one block:
