@@ -1,0 +1,246 @@
+{
+  "scheduling_policy": "longestPrefix",
+  "block_size": 8,
+  "gpus": [
+    {
+      "memory_bytes": 40
+    },
+    {
+      "memory_bytes": 64
+    },
+    {
+      "memory_bytes": 20
+    }
+  ],
+  "models": [
+    {
+      "id": "llama",
+      "embedding_size": 2
+    },
+    {
+      "id": "mistral",
+      "embedding_size": 4
+    },
+    {
+      "id": "big",
+      "embedding_size": 8
+    },
+    {
+      "id": "embed",
+      "embedding_size": 4
+    }
+  ],
+  "requests": [
+    {
+      "id": 1,
+      "type": "generative",
+      "model": "llama",
+      "cycle": 0,
+      "prompt": "the quick brown fox jumps over the lazy dog",
+      "scripted_output": "and runs away fast today",
+      "max_output_tokens": 3
+    },
+    {
+      "id": 2,
+      "type": "generative",
+      "model": "llama",
+      "cycle": 0,
+      "prompt": "The quick, brown fox!! jumps over",
+      "scripted_output": "a b",
+      "max_output_tokens": 2
+    },
+    {
+      "id": 4,
+      "type": "text_embedder",
+      "model": "embed",
+      "cycle": 0,
+      "prompt": "hello world"
+    },
+    {
+      "id": 5,
+      "type": "text_embedder",
+      "model": "big",
+      "cycle": 0,
+      "prompt": "one two three"
+    },
+    {
+      "id": 6,
+      "type": "generative",
+      "model": "big",
+      "cycle": 0,
+      "prompt": "a b c d e f",
+      "scripted_output": "g h i j k",
+      "max_output_tokens": 5
+    },
+    {
+      "id": 7,
+      "type": "generative",
+      "model": "big",
+      "cycle": 2,
+      "prompt": "a b c d e f",
+      "scripted_output": "g",
+      "max_output_tokens": 1
+    },
+    {
+      "id": 8,
+      "type": "generative",
+      "model": "mistral",
+      "cycle": 3,
+      "prompt": "x y z"
+    },
+    {
+      "id": 9,
+      "type": "generative",
+      "model": "mistral",
+      "cycle": 3,
+      "prompt": "x y z",
+      "scripted_output": "w",
+      "max_output_tokens": 1
+    },
+    {
+      "id": 10,
+      "type": "generative",
+      "model": "llama",
+      "cycle": 5,
+      "prompt": "the quick brown fox",
+      "scripted_output": "x",
+      "max_output_tokens": 1
+    },
+    {
+      "id": 12,
+      "type": "text_embedder",
+      "model": "embed",
+      "cycle": 7,
+      "prompt": "hello world"
+    },
+    {
+      "id": 13,
+      "type": "text_embedder",
+      "model": "embed",
+      "cycle": 7,
+      "prompt": "Hello, World!"
+    },
+    {
+      "id": 14,
+      "type": "generative",
+      "model": "mistral",
+      "cycle": 8,
+      "prompt": "!!! ---",
+      "scripted_output": "only output",
+      "max_output_tokens": 5
+    },
+    {
+      "id": 21,
+      "type": "generative",
+      "model": "llama",
+      "cycle": 9,
+      "prompt": "p q r s t u v w",
+      "scripted_output": "done",
+      "max_output_tokens": 1
+    },
+    {
+      "id": 16,
+      "type": "generative",
+      "model": "llama",
+      "cycle": 9,
+      "prompt": "p q r s t u v w",
+      "scripted_output": "done",
+      "max_output_tokens": 1
+    },
+    {
+      "id": 3,
+      "type": "generative",
+      "model": "llama",
+      "cycle": 12,
+      "prompt": "the quick brown fox jumps over the lazy cat",
+      "scripted_output": "meow",
+      "max_output_tokens": 4
+    },
+    {
+      "id": 11,
+      "type": "generative",
+      "model": "llama",
+      "cycle": 20,
+      "prompt": "the quick brown fox jumps over the lazy dog",
+      "scripted_output": "and runs away",
+      "max_output_tokens": 3
+    },
+    {
+      "id": 17,
+      "type": "generative",
+      "model": "llama",
+      "cycle": 25,
+      "prompt": "p q r s t u v w",
+      "scripted_output": "again",
+      "max_output_tokens": 2
+    },
+    {
+      "id": 18,
+      "type": "text_embedder",
+      "model": "big",
+      "cycle": 25,
+      "prompt": "solo"
+    },
+    {
+      "id": 19,
+      "type": "generative",
+      "model": "big",
+      "cycle": 26,
+      "prompt": "m n o p q r",
+      "scripted_output": "s",
+      "max_output_tokens": 1
+    },
+    {
+      "id": 20,
+      "type": "generative",
+      "model": "big",
+      "cycle": 27,
+      "prompt": "m n o p",
+      "scripted_output": "q",
+      "max_output_tokens": 1
+    },
+    {
+      "id": 15,
+      "type": "generative",
+      "model": "llama",
+      "cycle": 30,
+      "prompt": "z",
+      "scripted_output": "",
+      "max_output_tokens": 0
+    },
+    {
+      "id": 22,
+      "type": "generative",
+      "model": "mistral",
+      "cycle": 31,
+      "prompt": "x y z w v",
+      "scripted_output": "u",
+      "max_output_tokens": 1
+    },
+    {
+      "id": 23,
+      "type": "text_embedder",
+      "model": "llama",
+      "cycle": 40,
+      "prompt": "tab\tseparated  words"
+    },
+    {
+      "id": 24,
+      "type": "generative",
+      "model": "llama",
+      "cycle": 45,
+      "prompt": "s1 s2 s3 s4 s5 s6 s7 s8",
+      "scripted_output": "a b c d e f",
+      "max_output_tokens": 6
+    },
+    {
+      "id": 25,
+      "type": "generative",
+      "model": "llama",
+      "cycle": 50,
+      "prompt": "s1 s2 s3 s4 s5",
+      "scripted_output": "z",
+      "max_output_tokens": 1
+    }
+  ]
+}

@@ -1,0 +1,26 @@
+rejected 6 cycle=0
+finished 4 cycle=1 gpu=1: [-49, -508, -248, -131]
+finished 5 cycle=2 gpu=1: [-280, -270, 324, -142, 25, 558, 352, -364]
+finished 8 cycle=5 gpu=2: 
+finished 10 cycle=6 gpu=2: x
+finished 2 cycle=7 gpu=0: a b
+finished 12 cycle=8 gpu=1: [-49, -508, -248, -131]
+finished 7 cycle=9 gpu=1: g
+finished 13 cycle=9 gpu=0: [441, 258, 474, -347]
+finished 9 cycle=10 gpu=2: w
+finished 1 cycle=11 gpu=0: and runs away
+finished 14 cycle=11 gpu=1: only output
+finished 3 cycle=13 gpu=0: meow
+finished 16 cycle=18 gpu=1: done
+finished 21 cycle=20 gpu=1: done
+finished 11 cycle=23 gpu=0: and runs away
+finished 17 cycle=25 gpu=1: again
+finished 18 cycle=25 gpu=0: [-529, -416, 443, 659, -620, 47, 749, -134]
+finished 20 cycle=30 gpu=0: q
+finished 15 cycle=30 gpu=1: 
+finished 19 cycle=32 gpu=1: s
+finished 22 cycle=32 gpu=0: u
+finished 23 cycle=42 gpu=0: [414, 421]
+finished 25 cycle=51 gpu=0: z
+finished 24 cycle=58 gpu=0: a b c d e f
+summary: cycles=59 cache_hits=11 evictions=23
