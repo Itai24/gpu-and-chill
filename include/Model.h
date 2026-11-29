@@ -12,7 +12,7 @@ class GPU;
 /** A deployed model: an id and an embedding size. */
 class Model {
 public:
-    /** Splits the text by spaces and removes every character that is not a letter or a digit. */
+    /** Splits the text on whitespace and removes every character that is not a letter or a digit. */
     std::vector<std::string> tokenizer(std::string text) const;
     /** Creates a model with this id and embedding size. */
     Model(const std::string& id, std::size_t embeddingSize);

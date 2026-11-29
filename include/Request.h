@@ -38,7 +38,7 @@ public:
     virtual void act(GPU& gpu) = 0;
     /** True when there is no work left. */
     virtual bool finished() const = 0;
-    /** Called on admission: acquires cached blocks and reserves the blocks still needed. */
+    /** Called on admission: acquires the cached blocks and reserves the rest (an embedding also creates them). */
     virtual void reserveMemory(GPU& gpu) = 0;
     /** The output as printed in the finished line. */
     virtual std::string getOutput() const = 0;
@@ -61,7 +61,7 @@ private:
     std::string _scriptedOutput;
     std::size_t _maxOutputTokens;
     std::vector<std::string> _scriptedTokens;  // _scriptedOutput as tokens, cut to _maxOutputTokens
-    std::vector<std::string> _prefix;          // tokens processed so far (prompt, then output); its size is the position
+    std::vector<std::string> _prefix;          // tokens processed so far (prompt, then output)
     /** Copy bound to another model. Used by clone(). */
     GenerativeRequest(const GenerativeRequest& other, const Model& model);
 public:
@@ -97,7 +97,7 @@ public:
 class EmbeddingRequest : public Request {
 private:
     std::size_t _processed;      // prompt tokens already added to the running sum
-    std::vector<int> _result;    // the final embedding (the mean), kept here because the workspace is deleted at the end
+    std::vector<int> _result;    // the mean, kept here because the workspace is deleted at the end
     /** Copy bound to another model. Used by clone(). */
     EmbeddingRequest(const EmbeddingRequest& other, const Model& model);
 public:

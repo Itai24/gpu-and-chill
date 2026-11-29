@@ -7,6 +7,7 @@
 
 namespace {
 
+// The indices of eligible sorted by score (higher or lower first), ties by lower id. Shared by all three policies.
 std::vector<int> sortOrder(const std::vector<const Request*>& eligible, const std::vector<long long>& scores,
                            bool higherFirst) {
     std::vector<int> order;

@@ -24,7 +24,7 @@ void deleteVector(std::vector<T *> &vec) {
     vec.clear();
 }
 
-// Takes the vector to search, so a copy can look in the new models before they are its own.
+// The model with this id. Throws std::invalid_argument if there is none.
 const Model& findModel(const std::vector<Model *> &models, const std::string &id) {
     for (Model *model : models) {
         if (model->getId() == id) {
@@ -67,7 +67,7 @@ int chooseGpu(const Request &request, const std::vector<GPU> &gpus) {
             continue;
         }
 
-        // Most cached blocks, then fewest slots to take. The comparisons are strict, so on a full tie the lower index stays.
+        // Most cached blocks, then fewest slots to take. Strict comparisons: on a full tie the lower index stays.
         std::size_t cached = match.blockIds.size();
         if (best == -1 || cached > bestCached || (cached == bestCached && slotsToTake < bestSlotsToTake)) {
             best = static_cast<int>(i);
@@ -125,7 +125,7 @@ Server::Server(string configPath)
             if (modelConfig.embeddingSize == 0 || config.blockSize % modelConfig.embeddingSize != 0) {
                 throw std::invalid_argument("bad embedding size of model: " + modelConfig.id);
             }
-            for (Model *model : models) {  // findModel would always return the first one
+            for (Model *model : models) {  // with a duplicate id, findModel would only ever find the first
                 if (model->getId() == modelConfig.id) {
                     throw std::invalid_argument("duplicate model id: " + modelConfig.id);
                 }
@@ -306,7 +306,7 @@ bool Server::step() {
     }
     nonSubmittedRequests = std::move(stillPending);
 
-    // We need to create a new vector because choose accepts only vectors of const requests.
+    // choose() takes const Request pointers, and a vector<Request*> does not convert to that.
     std::vector<const Request*> eligible(waitingRequests.begin(), waitingRequests.end());
     std::vector<int> reqOrder = policy->choose(eligible, gpus);
 

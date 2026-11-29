@@ -85,7 +85,7 @@ void GPU::deleteBlocks() {
     }
 }
 
-// memory already has the right number of slots, all nullptr.
+// Used by the copy constructor: memory already has the right number of slots, all nullptr.
 void GPU::copyBlocks(const GPU& other) {
     for (std::size_t i = 0; i < other.memory.size(); i++) {
         if (other.memory[i] != nullptr) {
